@@ -9,8 +9,17 @@
     },
     "plugins": [
       [
+        "react-native-document-scanner-plugin",
+        {
+          "cameraPermission": "시험지를 촬영하려면 카메라 권한이 필요해요."
+        }
+      ],
+      [
         "expo-image-picker",
-        { "photosPermission": "시험지 사진을 불러오기 위해 앨범 접근이 필요해요." }
+        {
+          "photosPermission": "시험지 사진을 불러오기 위해 앨범 접근이 필요해요.",
+          "cameraPermission": "시험지를 촬영하려면 카메라 권한이 필요해요."
+        }
       ]
     ]
   }

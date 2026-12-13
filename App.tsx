@@ -37,18 +37,22 @@ function Main() {
 
   async function run(source: 'camera' | 'album') {
     setError(null);
+    let stage = source === 'camera' ? '촬영' : '앨범 가져오기';
     try {
-      const uris = source === 'camera' ? await scanWithCamera() : await pickFromAlbum();
+      const { uris, note } = source === 'camera' ? await scanWithCamera() : await pickFromAlbum();
+      if (note) setError(note);
       if (uris.length === 0) return;
       const started = Date.now();
+      stage = '글자 인식';
       setBusy(`글자 읽는 중 0/${uris.length}`);
       const pages = await recognizePages(uris, (d, t) => setBusy(`글자 읽는 중 ${d}/${t}`));
+      stage = '문항 나누기';
       setBusy('문항 나누는 중');
       setResult(parseExamPages(pages));
       setElapsed((Date.now() - started) / 1000);
       setShowRaw(false);
     } catch (e: any) {
-      setError(String(e?.message ?? e));
+      setError(`[${stage} 단계] ${String(e?.message ?? e)}`);
     } finally {
       setBusy(null);
     }
