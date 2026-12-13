@@ -1,0 +1,49 @@
+# 앱 업데이트 — 코드(화면·문항 파서)가 바뀌면 자동으로 보낸다. 앱을 껐다 켜면 반영 (2~3분).
+# 수동 실행: Actions › "앱 업데이트" › Run workflow
+name: 앱 업데이트
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'App.tsx'
+      - 'src/**'
+      - 'modules/**/index.ts'
+  workflow_dispatch:
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 파서 테스트
+        run: node src/parser/parser.test.ts
+
+      - name: 라이브러리 설치
+        run: |
+          npm install expo@latest
+          npx expo install react react-native expo-status-bar expo-updates \
+            expo-image-picker expo-file-system react-native-safe-area-context \
+            typescript @types/react
+          npm install react-native-document-scanner-plugin
+          npx expo install --check || npx expo install --fix
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: 업데이트 서버 연결
+        run: |
+          eas init --non-interactive --force
+          node scripts/configure-updates.mjs
+
+      - name: 업데이트 보내기
+        env:
+          MSG: ${{ github.event.head_commit.message || '수동 업데이트' }}
+        run: eas update --channel preview --platform android --environment preview --message "$(printf '%s' "$MSG" | head -n 1)" --non-interactive
