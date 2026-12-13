@@ -1,0 +1,11 @@
+{
+  "name": "study-scanner",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "test:parser": "node src/parser/parser.test.ts"
+  },
+  "dependencies": {}
+}

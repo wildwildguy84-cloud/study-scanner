@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "포근한 학습 메이트",
+    "slug": "study-scanner",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "android": {
+      "package": "com.pogeun.studymate"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        { "photosPermission": "시험지 사진을 불러오기 위해 앨범 접근이 필요해요." }
+      ]
+    ]
+  }
+}
