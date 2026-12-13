@@ -17,6 +17,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { pickFromAlbum, scanWithCamera } from './src/ocr/scan';
 import { recognizePages } from './src/ocr/recognize';
 import { LOW_CONFIDENCE, parseExamPages, type ParseResult } from './src/parser/parser';
+import { isOcrAvailable } from './modules/mlkit-ocr';
 
 const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧'];
 
@@ -86,6 +87,8 @@ function Main() {
         <Btn label="📷 시험지 촬영" onPress={() => run('camera')} disabled={!!busy} />
         <Btn label="🖼 앨범에서" onPress={() => run('album')} disabled={!!busy} />
       </View>
+
+      {!isOcrAvailable && <Text style={s.error}>글자 인식 모듈이 앱에 없어요. 이 화면을 캡처해 주세요.</Text>}
 
       {busy && (
         <View style={s.center}>

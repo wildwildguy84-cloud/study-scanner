@@ -32,7 +32,7 @@ jobs:
         run: |
           npm install expo@latest
           npx expo install react react-native expo-status-bar expo-updates \
-            expo-image-picker expo-file-system react-native-safe-area-context \
+            expo-image-picker expo-file-system expo-modules-core react-native-safe-area-context \
             typescript @types/react
           npm install react-native-document-scanner-plugin
           npx expo install --check || npx expo install --fix
@@ -50,6 +50,12 @@ jobs:
         run: |
           eas init --non-interactive --force
           node scripts/configure-updates.mjs
+
+      - name: 자체 모듈 연결 확인 (빠지면 빌드 중단)
+        run: |
+          npx expo-modules-autolinking resolve --platform android > autolink.txt || true
+          cat autolink.txt
+          grep -qi mlkitocr autolink.txt || (echo "글자 인식 모듈(MlkitOcr)이 연결되지 않았어요" && exit 1)
 
       - name: 안드로이드 프로젝트 생성
         run: npx expo prebuild --platform android --no-install --clean
