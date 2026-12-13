@@ -17,7 +17,7 @@ export async function scanWithCamera(): Promise<ScanResult> {
       responseType: ResponseType.ImageFilePath,
     });
     if (!res || res.status === ScanDocumentResponseStatus.Cancel || !res.scannedImages) return { uris: [] };
-    return { uris: res.scannedImages.map((p) => (p.startsWith('file://') ? p : `file://${p}`)) };
+    return { uris: res.scannedImages.map((p) => (p.startsWith('/') ? `file://${p}` : p)) };
   } catch (e: any) {
     // 문서 스캐너 실패 → 일반 카메라로 한 장 촬영
     const uris = await plainCamera();

@@ -25,7 +25,7 @@ jobs:
           npx expo install react react-native expo-status-bar \
             expo-image-picker expo-file-system react-native-safe-area-context \
             typescript @types/react
-          npm install @react-native-ml-kit/text-recognition react-native-document-scanner-plugin
+          npm install react-native-document-scanner-plugin
           npx expo install --check || npx expo install --fix
 
       - name: 타입 검사 (실패해도 빌드는 계속)

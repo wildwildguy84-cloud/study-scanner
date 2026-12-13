@@ -2,29 +2,13 @@
  * 사진 → 글자 줄 목록 (기기 안 ML Kit, 한국어 모델, 비용 0원)
  * 처리가 끝난 사진은 바로 지운다 (스펙 v1.4 §3: 원본 사진은 추출 직후 삭제).
  */
-import TextRecognition, { TextRecognitionScript } from '@react-native-ml-kit/text-recognition';
 import { File } from 'expo-file-system';
+import MlkitOcr from '../../modules/mlkit-ocr';
 import type { OcrLine } from '../parser/parser';
 
 export async function recognizePage(imageUri: string): Promise<OcrLine[]> {
-  const result = await TextRecognition.recognize(imageUri, TextRecognitionScript.KOREAN);
-  const lines: OcrLine[] = [];
-  for (const block of result.blocks) {
-    for (const line of block.lines) {
-      lines.push({
-        text: line.text,
-        frame: line.frame
-          ? {
-              left: line.frame.left,
-              top: line.frame.top,
-              width: line.frame.width,
-              height: line.frame.height,
-            }
-          : undefined,
-      });
-    }
-  }
-  return lines;
+  const result = await MlkitOcr.recognize(imageUri);
+  return result.lines.map((l) => ({ text: l.text, frame: l.frame }));
 }
 
 /** 앱이 만든 임시 사진만 지운다. 앨범 원본은 건드리지 않는다(앨범 사진도 앱 캐시에 복사본으로 들어옴). */
