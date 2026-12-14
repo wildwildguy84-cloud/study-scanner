@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.mlkitocr'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.mlkitocr"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+}
+
+dependencies {
+  // 한국어 글자 인식 모델 (앱에 포함, 인터넷 없이 동작)
+  implementation 'com.google.mlkit:text-recognition-korean:16.0.1'
+}

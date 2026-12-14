@@ -1,6 +1,8 @@
 node_modules/
 .expo/
-android/
-ios/
+# 앱 전체용 생성 폴더만 무시 (modules/*/android 는 직접 만든 코드라 포함해야 함)
+/android/
+/ios/
 dist/
 *.apk
+autolink.txt
