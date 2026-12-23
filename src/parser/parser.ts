@@ -129,6 +129,8 @@ export function normalizeText(text: string): string {
       // ❶~❺, ➀~➄ → ①~⑤
       .replace(/[❶❷❸❹❺]/g, (c) => CIRCLED[c.charCodeAt(0) - 0x2776])
       .replace(/[➀➁➂➃➄]/g, (c) => CIRCLED[c.charCodeAt(0) - 0x2780])
+      // ⓐ~ⓔ → a) ~ e) (영어 시험지 보기)
+      .replace(/^[ⓐⓑⓒⓓⓔ]/, (c) => `${String.fromCharCode(c.charCodeAt(0) - 0x24d0 + 97)})`)
       .replace(/\s+/g, ' ')
       .trim()
   );
@@ -176,6 +178,9 @@ export function parseAnswerKey(text: string): Map<number, number> {
 
 // ───────────────────────── 6. 보기 분리 ─────────────────────────
 
+/** 보기 기호가 망가져 읽힌 모양: "(b ", "b) " 대신 "6) ", "®", "©" 등 */
+const WEAK_MARK = /^(?:[(\[]\s*[a-eA-E0-9]\s*[)\]]?|[a-eA-E0-9]\s*[)\]]|[®©@])\s+/;
+
 /**
  * 문항 본문에서 보기를 떼어낸다. ①~⑤ 를 우선, 없으면 (1)~(5).
  * 한 줄에 "① 3 ② 5 ③ 7" 처럼 여러 보기가 있어도 나눈다.
@@ -212,6 +217,37 @@ export function splitChoices(body: string): { stem: string; choices: string[] } 
         .trim(),
     );
     return { stem, choices };
+  }
+  // a) b) c) d) / (a) / A. — 줄 맨 앞에 a부터 차례대로 나와야 보기로 인정 (영어 시험지)
+  // 손글씨 동그라미 때문에 한 글자를 못 읽은 경우를 위해 한 칸 건너뛴 글자도 받는다.
+  const lines = body.split('\n');
+  const letterAt = (line: string) => {
+    const t = line.trim();
+    const circ = t.match(/^([ⓐⓑⓒⓓⓔ])\s*(.*)$/);
+    if (circ) return { k: circ[1].charCodeAt(0) - 0x24d0, text: circ[2] };
+    const lm = t.match(/^\(?([a-eA-E])\s*[).]\s*(.*)$/);
+    return lm ? { k: lm[1].toLowerCase().charCodeAt(0) - 97, text: lm[2] } : null;
+  };
+  let first = -1;
+  let next = 0;
+  const lettered: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const lm = letterAt(lines[i]);
+    if (lm && (lm.k === next || (first >= 0 && lm.k === next + 1))) {
+      if (first < 0) first = i;
+      if (lm.k === next + 1) lettered.push(''); // 못 읽은 보기 자리
+      lettered.push(lm.text.trim());
+      next = lm.k + 1;
+    } else if (first >= 0 && next < 5 && WEAK_MARK.test(lines[i].trim())) {
+      // 손글씨 동그라미가 겹쳐 "(b", "6)", "®" 처럼 읽힌 보기 기호
+      lettered.push(lines[i].trim().replace(WEAK_MARK, '').trim());
+      next++;
+    } else if (first >= 0 && lines[i].trim()) {
+      lettered[lettered.length - 1] = `${lettered[lettered.length - 1]} ${lines[i].trim()}`.trim();
+    }
+  }
+  if (first >= 0 && lettered.length >= 2) {
+    return { stem: lines.slice(0, first).join('\n').trim(), choices: lettered.map((c) => c.replace(/\s+/g, ' ')) };
   }
   return { stem: body.trim(), choices: [] };
 }
@@ -282,11 +318,9 @@ export function parseExam(lines: OcrLine[]): ParseResult {
       qs &&
       (expected === null
         ? qs.num <= 50 // 첫 문항은 시험지 중간 페이지일 수도 있으니 50번까지 허용
-        : qs.num === expected || qs.num === expected + 1); // 한 문항을 놓친 경우까지 허용
+        : qs.num >= expected && qs.num <= expected + 2); // 두 문항까지 놓친 경우 허용 (손글씨가 번호를 가린 경우)
     if (qs && acceptable) {
-      if (expected !== null && qs.num === expected + 1) {
-        warnings.push(`${expected}번 문항을 찾지 못했어요`);
-      }
+      for (let k = expected ?? qs.num; k < qs.num; k++) warnings.push(`${k}번 문항을 찾지 못했어요`);
       blocks.push({ num: qs.num, lines: qs.rest ? [qs.rest] : [] });
       expected = qs.num + 1;
     } else if (blocks.length > 0) {

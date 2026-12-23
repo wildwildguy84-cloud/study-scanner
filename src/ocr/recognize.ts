@@ -2,7 +2,7 @@
  * 사진 → 글자 줄 목록 (기기 안 ML Kit, 한국어 모델, 비용 0원)
  * 처리가 끝난 사진은 바로 지운다 (스펙 v1.4 §3: 원본 사진은 추출 직후 삭제).
  */
-import { File } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import MlkitOcr from '../../modules/mlkit-ocr';
 import type { OcrLine } from '../parser/parser';
 
@@ -40,4 +40,59 @@ export async function recognizePages(
     onProgress?.(i + 1, uris.length);
   }
   return pages;
+}
+
+// ───────── 외울래 v0.2: 찍은 사진을 앱 전용 폴더로 옮겨 두기 ─────────
+// 앨범·카메라가 준 사진은 다른 앱(사진 선택기)의 임시 폴더에 있어서, 추출을 누르기 전에 사라질 수 있다
+// (테스트 앱 5에서 실제로 "open failed: ENOENT" 발생). 받자마자 앱 폴더로 복사해 둔다.
+
+function scanDir(): Directory {
+  const dir = new Directory(Paths.cache, 'oeullae-scan');
+  if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
+  return dir;
+}
+
+let copySeq = 0;
+
+/** 사진을 앱 전용 폴더로 복사하고 새 주소를 돌려준다. 원본이 앱 캐시에 있으면 지운다. */
+export async function keepPhoto(uri: string): Promise<string> {
+  const src = new File(uri);
+  if (!src.exists) throw new Error('사진 파일을 찾을 수 없어요');
+  const ext = /\.png$/i.test(uri) ? 'png' : 'jpg';
+  const dest = new File(scanDir(), `p${Date.now().toString(36)}-${(copySeq++).toString(36)}.${ext}`);
+  await src.copy(dest);
+  if (!dest.exists) throw new Error('사진을 앱 폴더로 옮기지 못했어요');
+  if (uri.includes('/cache/')) deletePhoto(uri); // 사진 선택기·스캐너가 만든 임시 복사본만 지운다
+  return dest.uri;
+}
+
+export function photoExists(uri: string): boolean {
+  try {
+    return new File(uri).exists;
+  } catch {
+    return false;
+  }
+}
+
+export type PageFailure = { page: number; message: string };
+
+/**
+ * 여러 장을 차례대로 인식한다. 한 장이 실패해도 나머지는 계속하고, 실패한 장을 알려 준다.
+ * 사진은 지우지 않는다 (모두 끝난 뒤 화면에서 지운다 → 실패하면 다시 시도할 수 있다).
+ */
+export async function recognizePagesSafe(
+  uris: string[],
+  onProgress?: (done: number, total: number) => void,
+): Promise<{ pages: OcrLine[][]; failed: PageFailure[] }> {
+  const pages: OcrLine[][] = [];
+  const failed: PageFailure[] = [];
+  for (let i = 0; i < uris.length; i++) {
+    try {
+      pages.push(await recognizePage(uris[i]));
+    } catch (e: any) {
+      failed.push({ page: i + 1, message: String(e?.message ?? e) });
+    }
+    onProgress?.(i + 1, uris.length);
+  }
+  return { pages, failed };
 }

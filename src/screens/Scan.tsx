@@ -13,7 +13,7 @@ import { guessEmoji } from '../data/samples';
 import { fromParsed } from '../logic/convert';
 import { credit } from '../logic/rewards';
 import { parseWordLines } from '../logic/words';
-import { deletePhoto, recognizePages } from '../ocr/recognize';
+import { deletePhoto, keepPhoto, photoExists, recognizePagesSafe } from '../ocr/recognize';
 import { MAX_PAGES, pickFromAlbum, scanWithCamera } from '../ocr/scan';
 import { parseExamPages } from '../parser/parser';
 
@@ -34,17 +34,21 @@ export default function Scan({ mode }: { mode: 'quiz' | 'word' }) {
 
   async function add(source: 'camera' | 'album') {
     setError(null);
+    let stage = source === 'camera' ? '촬영' : '앨범';
     try {
       const { uris, note } = source === 'camera' ? await scanWithCamera() : await pickFromAlbum();
       if (note) setError(note);
       if (!uris.length) return;
       const room = MAX_PAGES - photos.length;
       uris.slice(room).forEach(deletePhoto); // 20장을 넘는 사진은 바로 지움
-      const next = photos.concat(uris.slice(0, room));
+      stage = '사진 저장';
+      const kept: string[] = [];
+      for (const u of uris.slice(0, room)) kept.push(await keepPhoto(u));
+      const next = photos.concat(kept);
       setPhotos(next);
       toast(uris.length > room ? `20장까지만 담았어요` : `${next.length}장 찍었어요`);
     } catch (e: any) {
-      setError(`[${source === 'camera' ? '촬영' : '앨범'} 단계] ${String(e?.message ?? e)}`);
+      setError(`[${stage} 단계] ${String(e?.message ?? e)}`);
     }
   }
 
@@ -86,17 +90,24 @@ export default function Scan({ mode }: { mode: 'quiz' | 'word' }) {
       }
 
       if (!isOcrAvailable) throw new Error('글자 인식 모듈이 앱에 없어요. 앱을 새로 설치해야 해요');
+      const missing = photos.map((u, k) => (photoExists(u) ? 0 : k + 1)).filter(Boolean);
+      if (missing.length) {
+        throw new Error(`${missing.join(', ')}번째 사진 파일이 없어요. 그 사진을 지우고 다시 찍어 주세요`);
+      }
       setBusy({ pct: 5, step: 0, label: `글자 읽는 중 0/${n}` });
-      const pages = await recognizePages(photos, (d, total) =>
+      const { pages, failed } = await recognizePagesSafe(photos, (d, total) =>
         setBusy({ pct: Math.round((d / total) * 80), step: 0, label: `글자 읽는 중 ${d}/${total}` }),
       );
-      setPhotos([]); // recognizePages 가 이미 사진을 지웠다
+      if (!pages.length) throw new Error(failed[0]?.message ?? '글자를 읽지 못했어요');
+      const pageWarnings = failed.map((f) => `${f.page}번째 사진은 읽지 못했어요 (${f.message})`);
+      photos.forEach(deletePhoto); // 다 읽은 뒤에만 지운다
+      setPhotos([]);
       stage = word ? '단어 나누기' : '문항 나누기';
       setBusy({ pct: 90, step: 1, label: word ? '단어를 나누는 중' : '필기·채점 표시 걸러내는 중' });
       if (word) {
         const lines = pages.flat().map((l) => l.text);
         const words = parseWordLines(lines).map((w) => ({ ...w, emoji: guessEmoji(w.mean) }));
-        nav.replace({ name: 'wreview', title: `단어장 · ${dateLabel}`, words, ai: false, shots: n, rawText: lines.join('\n') });
+        nav.replace({ name: 'wreview', title: `단어장 · ${dateLabel}`, words, ai: false, shots: n, rawText: [...pageWarnings, ...lines].join('\n') });
       } else {
         const parsed = parseExamPages(pages);
         setBusy({ pct: 100, step: 2, label: '문항 구조화' });
@@ -107,7 +118,7 @@ export default function Scan({ mode }: { mode: 'quiz' | 'word' }) {
           ai: false,
           shots: n,
           confidence: parsed.confidence,
-          warnings: parsed.warnings,
+          warnings: [...pageWarnings, ...parsed.warnings],
           rawText: parsed.orderedText,
         });
       }

@@ -133,4 +133,30 @@ test('숫자로 시작하는 문항 ("1. 3+4는?")', () => {
   assert.equal(r.questions[0].choices.length, 5);
 });
 
+test('영어 시험지 a) b) c) d) 보기, 손글씨 동그라미로 망가진 보기 기호, 빠진 문항 번호', () => {
+  const r = parseExam([
+    L('Fiction Comprehension Quiz'),
+    L("1. What is Junie B.'s baby brother's name?"), L('a) Olive'), L('b) Ollie'), L('c) Beatrice'), L('d) Jones'),
+    L('2. Why did Junie B. think that Grace was sick over the phone call?'), L('a) She could hear coughing.'), L('(b The voice sounded different.'), L('c) She said she was sick.'), L('d) It was very cold that day.'),
+    L('4. Junie B. wore a cape because Grandma Miller gave it to her.'), L('a) True'), L('b) False'),
+  ]);
+  assert.equal(r.questions[0].choices.length, 4);
+  assert.equal(r.questions[0].choices[1], 'Ollie');
+  assert.equal(r.questions[0].question, "What is Junie B.'s baby brother's name?");
+  assert.deepEqual(r.questions[1].choices, ['She could hear coughing.', 'The voice sounded different.', 'She said she was sick.', 'It was very cold that day.']);
+  assert.deepEqual(r.questions.map((q) => q.number), [1, 2, 4]);
+  assert.deepEqual(r.questions[2].choices, ['True', 'False']);
+  assert.ok(r.warnings.includes('3번 문항을 찾지 못했어요'));
+});
+
+test('보기 기호를 아예 못 읽으면 빈 자리로 두기', () => {
+  const r = splitChoices('Q?\na) one\nc) three\nd) four');
+  assert.deepEqual(r.choices, ['one', '', 'three', 'four']);
+});
+
+test('ⓐ~ⓓ 동그라미 영문 보기', () => {
+  const r = splitChoices('Pick one.\nⓐ cat\nⓑ dog\nⓒ fish');
+  assert.deepEqual(r.choices, ['cat', 'dog', 'fish']);
+});
+
 console.log(`\n${passed}개 통과`);
