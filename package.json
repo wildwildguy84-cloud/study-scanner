@@ -5,7 +5,8 @@
   "main": "index.tsx",
   "scripts": {
     "start": "expo start",
-    "test:parser": "node src/parser/parser.test.ts"
+    "test:parser": "node src/parser/parser.test.ts",
+    "test": "node src/parser/parser.test.ts && node src/logic/logic.test.ts"
   },
   "dependencies": {}
 }

@@ -126,4 +126,11 @@ test('문항 없음 → 신뢰도 0', () => {
   assert.equal(r.confidence, 0);
 });
 
+test('숫자로 시작하는 문항 ("1. 3+4는?")', () => {
+  const r = parseExam([L('1. 3+4는?'), L('① 5 ② 6 ③ 7 ④ 8 ⑤ 9'), L('2. 2.5와 1.5의 합은?'), L('① 3 ② 4 ③ 5 ④ 6')]);
+  assert.deepEqual(r.questions.map((q) => q.number), [1, 2]);
+  assert.equal(r.questions[0].question, '3+4는?');
+  assert.equal(r.questions[0].choices.length, 5);
+});
+
 console.log(`\n${passed}개 통과`);

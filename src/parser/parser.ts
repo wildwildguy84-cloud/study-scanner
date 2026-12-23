@@ -145,8 +145,12 @@ function matchQuestionStart(text: string): { num: number; rest: string } | null 
   const num = Number(m[1] ?? m[2]);
   if (!(num >= 1 && num <= 200)) return null;
   const rest = m[3] ?? '';
-  // "3.14", "2) 5" 처럼 숫자로 바로 이어지면 문항 번호가 아닐 가능성이 크다
-  if (/^\d/.test(rest)) return null;
+  // "3.14", "2) 5" 처럼 숫자로 이어지면 문항 번호가 아닐 가능성이 크다.
+  // 단 "1. 3+4는?" 처럼 띄어 쓰고 뒤에 글자(한글·영문)가 이어지면 숫자로 시작하는 문항으로 본다.
+  if (/^\d/.test(rest)) {
+    const spaced = /\s/.test(text.charAt(text.length - rest.length - 1));
+    if (!spaced || !/[가-힣a-zA-Z]/.test(rest)) return null;
+  }
   return { num, rest };
 }
 
