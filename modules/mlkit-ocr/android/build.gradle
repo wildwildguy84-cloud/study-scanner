@@ -11,6 +11,8 @@ android {
   defaultConfig {
     versionCode 1
     versionName "0.1.0"
+    // 나중에 코드 줄이기(R8)를 다시 켜도 ML Kit 가 깨지지 않도록 지킬 규칙
+    consumerProguardFiles 'consumer-rules.pro'
   }
 }
 

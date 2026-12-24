@@ -67,7 +67,14 @@ jobs:
 
       - name: APK 빌드 (arm64 휴대폰용)
         working-directory: android
-        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+        # 코드 줄이기(R8)를 끈다: R8 이 ML Kit 내부 코드를 지워서 '사진 변환 실패 … getClass() on a null object reference' 가 났음 (테스트 앱 5)
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a -Pandroid.enableMinifyInReleaseBuilds=false --no-daemon
+
+      - name: 코드 줄이기(R8) 꺼졌는지 확인
+        working-directory: android
+        run: |
+          if ls app/build/outputs/mapping/release/mapping.txt >/dev/null 2>&1; then echo "R8 이 아직 켜져 있어요" && exit 1; fi
+          echo "R8 꺼짐 확인"
 
       - name: 파일 이름 정리
         run: cp android/app/build/outputs/apk/release/app-release.apk study-scanner.apk
