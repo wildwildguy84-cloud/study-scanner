@@ -37,7 +37,7 @@ jobs:
         run: |
           npm install expo@latest
           npx expo install react react-native expo-status-bar expo-updates \
-            expo-image-picker expo-file-system expo-modules-core react-native-safe-area-context \
+            expo-image-picker expo-file-system expo-font expo-asset expo-modules-core react-native-safe-area-context \
             typescript @types/react
           npm install react-native-document-scanner-plugin
           npx expo install --check || npx expo install --fix

@@ -21,7 +21,7 @@ export function Words() {
   }
 
   return (
-    <Screen dock={<Btn label="📷 단어장 페이지 스캔" onPress={() => nav.go({ name: 'scan', mode: 'word' })} />}>
+    <Screen dock={<Btn label="단어장 페이지 찍기" icon="camera" onPress={() => nav.go({ name: 'scan', mode: 'word' })} />}>
       <Header title="단어장" onBack={() => nav.back()} />
       <T size={12} c="tx2">
         뜻을 보고 단어 맞히기 · 객관식/주관식 · 이미지 연상 · 틀리면 오답노트로

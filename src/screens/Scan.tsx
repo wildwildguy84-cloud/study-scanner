@@ -200,8 +200,8 @@ export default function Scan({ mode }: { mode: 'quiz' | 'word' }) {
       </T>
 
       <Row style={{ marginTop: 10 }}>
-        <Btn label="📷 촬영" style={{ flex: 1 }} onPress={() => add('camera')} disabled={n >= MAX_PAGES} />
-        <Btn label="🖼 앨범에서" kind="secondary" style={{ flex: 1 }} onPress={() => add('album')} disabled={n >= MAX_PAGES} />
+        <Btn label="촬영" icon="camera" style={{ flex: 1 }} onPress={() => add('camera')} disabled={n >= MAX_PAGES} />
+        <Btn label="앨범에서" icon="image" kind="secondary" style={{ flex: 1 }} onPress={() => add('album')} disabled={n >= MAX_PAGES} />
       </Row>
 
       <Card style={{ marginTop: 14 }}>

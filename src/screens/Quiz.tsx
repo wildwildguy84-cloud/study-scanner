@@ -3,14 +3,16 @@
  * 말하기 문항: 키보드의 마이크(음성 입력)로 말하면 글자로 들어와요.
  */
 import { useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, Text, Vibration, View } from 'react-native';
+import { Alert, Image, Pressable, Text, Vibration, View } from 'react-native';
 import { useNav, type QuizResult, type Route } from '../core/nav';
 import { quizRoute } from '../core/quiz-start';
 import { useStore, todayKey } from '../core/store';
 import { StickerView } from '../core/sticker';
-import { MONO } from '../core/theme';
+import { MONO, PEN } from '../core/theme';
 import type { Q } from '../core/types';
-import { Bar, Btn, Card, IconBtn, Input, Row, Screen, ScoreCircle, SectionTitle, Tag, T, useT } from '../core/ui';
+import { Bar, Btn, Card, Highlight, Icon, IconBtn, Input, LabelTape, Memo, PEN_CIRCLE, Row, Screen, ScoreCircle, SectionTitle, Tag, T, useT } from '../core/ui';
+
+const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥'];
 import { prevDayKey } from '../logic/dates';
 import { MK, answerLabel, checkChoice, checkText } from '../logic/grading';
 import { applyQuizResult, type AnswerLog } from '../logic/rewards';
@@ -22,8 +24,8 @@ function Stem({ text, formula }: { text: string; formula?: boolean }) {
   const t = useT();
   const parts = text.split(/_{2,}/);
   return (
-    <View style={{ backgroundColor: t.sf, borderWidth: 1, borderColor: t.acL, borderRadius: 10, padding: 15 }}>
-      <Text style={{ color: t.tx, fontSize: formula ? 15 : 17, fontWeight: '600', lineHeight: 28, fontFamily: formula ? MONO : undefined }}>
+    <View style={{ backgroundColor: t.dark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.7)', borderRadius: 4, padding: 10 }}>
+      <Text style={{ color: t.tx, fontSize: formula ? 15 : 16.5, fontWeight: '600', lineHeight: 28, fontFamily: formula ? MONO : undefined }}>
         {parts.map((p, i) => (
           <Text key={i}>
             {p}
@@ -38,27 +40,37 @@ function Stem({ text, formula }: { text: string; formula?: boolean }) {
 export function QBody({ q, img }: { q: Q; img?: boolean }) {
   const t = useT();
   return (
-    <View style={{ gap: 14, marginBottom: 16 }}>
+    <View style={{ gap: 12, marginBottom: 14 }}>
       {q.passage ? (
-        <View style={{ backgroundColor: t.sf2, borderWidth: 1, borderColor: t.ln, borderLeftWidth: 3, borderLeftColor: t.ln2, borderRadius: 10, padding: 13 }}>
+        <Card style={{ borderLeftWidth: 4, borderLeftColor: t.acL }}>
           <T size={13.5} c="tx2" style={{ lineHeight: 24 }}>
             {q.passage}
           </T>
-        </View>
-      ) : null}
-      {img && q.emoji ? <Text style={{ fontSize: 64, textAlign: 'center' }}>{q.emoji}</Text> : null}
-      {q.stem ? <Stem text={q.stem} formula={q.formula} /> : null}
-      {q.needsFigure ? (
-        <Card tone="sf2">
-          <T size={12} c="tx2">
-            🖼 그림·그래프가 있는 문항이에요. 시험지를 함께 보며 풀어 주세요.
-          </T>
         </Card>
       ) : null}
-      {q.prompt ? (
-        <T size={16} w="700" style={{ lineHeight: 26 }}>
-          {q.prompt}
-        </T>
+      <Memo i={3} tape="center" tilt={-0.6} style={{ marginTop: 8 }}>
+        {img && q.emoji ? <Text style={{ fontSize: 64, textAlign: 'center' }}>{q.emoji}</Text> : null}
+        {q.no ? (
+          <T pen size={20} c="heroS">
+            Q{q.no}.
+          </T>
+        ) : null}
+        {q.prompt ? (
+          <T hand size={18} style={{ lineHeight: 28, marginBottom: q.stem ? 8 : 0 }}>
+            {q.prompt}
+          </T>
+        ) : null}
+        {q.stem ? <Stem text={q.stem} formula={q.formula} /> : null}
+      </Memo>
+      {q.needsFigure ? (
+        <Card tone="sf2">
+          <Row>
+            <Icon name="image" size={20} color={t.tx2} />
+            <T size={12} c="tx2" style={{ flex: 1 }}>
+              그림·그래프가 있는 문항이에요. 시험지를 함께 보며 풀어 주세요.
+            </T>
+          </Row>
+        </Card>
       ) : null}
     </View>
   );
@@ -144,16 +156,21 @@ export function Quiz(p: P) {
         )
       }
     >
-      <Row style={{ marginBottom: 10 }}>
-        <IconBtn label="✕" a11y="그만 풀기" onPress={quit} />
-        <Bar pct={Math.round((done / total) * 100)} />
-        <T size={11} w="700" c="tx2" mono>
-          {i + 1}/{total}
+      <Row style={{ marginBottom: 8 }}>
+        <IconBtn icon="close" a11y="그만 풀기" onPress={quit} />
+        <LabelTape text={p.title} style={{ maxWidth: '58%' }} />
+        <View style={{ flex: 1 }} />
+        <T pen size={22}>
+          {i + 1}
+          <Text style={{ color: t.tx3 }}> / {total}</Text>
         </T>
       </Row>
-      <Row style={{ marginBottom: 12 }}>
+      <Row style={{ marginBottom: 6 }}>
+        <Bar pct={Math.round((done / total) * 100)} />
+      </Row>
+      <Row style={{ marginBottom: 4 }}>
         <Tag label={q.word ? '단어장' : q.ai ? 'AI 생성' : q.no ? `${q.no}번` : '문제'} tone={q.ai ? 'm' : 'ac'} />
-        <T size={11} c="tx3" mono>
+        <T size={12} c="tx3" hand>
           {total - done}문제 남음
         </T>
       </Row>
@@ -171,37 +188,30 @@ export function Quiz(p: P) {
               onPress={() => choose(k)}
               disabled={res != null}
               accessibilityRole="button"
-              style={{
+              accessibilityLabel={`${k + 1}번 ${c}${ok ? ', 정답' : no ? ', 내가 고른 오답' : ''}`}
+              style={({ pressed }) => ({
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 10,
-                borderWidth: 1,
-                borderColor: ok ? t.gd : no ? t.bd : t.ln,
-                backgroundColor: ok ? t.gdS : no ? t.bdS : t.sf,
-                borderRadius: 10,
-                padding: 12,
-                marginBottom: 7,
-                opacity: dim ? 0.55 : 1,
-              }}
+                gap: 12,
+                minHeight: 48,
+                paddingVertical: 6,
+                paddingHorizontal: 6,
+                borderBottomWidth: 1.5,
+                borderStyle: 'dashed',
+                borderBottomColor: t.ln2,
+                opacity: dim ? 0.45 : pressed ? 0.6 : 1,
+              })}
             >
-              <View
-                style={{
-                  width: 24,
-                  height: 24,
-                  borderRadius: 6,
-                  borderWidth: 1,
-                  borderColor: ok ? t.gd : no ? t.bd : t.ln,
-                  backgroundColor: ok ? t.gd : no ? t.bd : t.sf2,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text style={{ fontWeight: '800', fontSize: 12, color: ok || no ? '#fff' : t.tx2 }}>{MK[k] ?? k + 1}</Text>
+              <View style={{ width: 30, alignItems: 'center' }}>
+                {ok || no ? (
+                  <Image source={PEN_CIRCLE} resizeMode="stretch" style={{ position: 'absolute', width: 44, height: 34, top: -4, tintColor: ok ? t.gd : t.bd }} />
+                ) : null}
+                <Text style={{ fontFamily: PEN, fontSize: 26, color: ok ? t.gd : no ? t.bd : t.tx }}>{CIRCLED[k] ?? MK[k] ?? k + 1}</Text>
               </View>
-              <T size={14} w="600" style={{ flex: 1 }}>
+              <T hand size={17} style={[{ flex: 1 }, no && { textDecorationLine: 'line-through' }]}>
                 {c}
               </T>
-              <Text style={{ fontWeight: '700', color: ok ? t.gd : t.bd }}>{ok ? '✓' : no ? '✕' : ''}</Text>
+              {ok ? <Icon name="check" size={24} color={t.gd} /> : no ? <Icon name="close" size={20} color={t.bd} /> : null}
             </Pressable>
           );
         })
@@ -209,9 +219,12 @@ export function Quiz(p: P) {
         <>
           {q.type === 'speak' ? (
             <Card tone="ac" style={{ marginBottom: 8 }}>
-              <T size={12} c="tx2">
-                🎤 입력칸을 누른 뒤 키보드의 마이크 버튼을 눌러 영어로 말해 보세요. 말한 문장이 글자로 들어와요.
-              </T>
+              <Row style={{ alignItems: 'flex-start' }}>
+                <Icon name="mic" size={20} color={t.ac} />
+                <T size={12} c="tx2" style={{ flex: 1 }}>
+                  입력칸을 누른 뒤 키보드의 마이크 버튼을 눌러 영어로 말해 보세요. 말한 문장이 글자로 들어와요.
+                </T>
+              </Row>
             </Card>
           ) : null}
           <Input
@@ -230,33 +243,23 @@ export function Quiz(p: P) {
       )}
 
       {res != null ? (
-        <View
-          style={{
-            marginTop: 12,
-            borderWidth: 1,
-            borderColor: t.ln,
-            borderLeftWidth: 3,
-            borderLeftColor: res ? t.gd : t.bd,
-            borderRadius: 7,
-            padding: 12,
-            backgroundColor: t.sf,
-          }}
-        >
-          <Text style={{ fontFamily: MONO, fontWeight: '800', fontSize: 11, color: res ? t.gd : t.bd, marginBottom: 3 }}>
-            {res ? '정답' : `아쉬워요 · 정답 ${answerLabel(q)}`}
-          </Text>
+        <Memo color={res ? (t.dark ? t.memo[2] : '#D6EEE2') : t.dark ? t.memo[0] : '#FFE3DA'} tape="right" i={res ? 3 : 0} tilt={1.2} style={{ marginTop: 14 }}>
+          <T hand size={17} style={{ color: res ? t.gd : t.bd }}>
+            {res ? '정답이에요!' : `아쉬워요 · 정답 ${answerLabel(q)}`}
+          </T>
           {q.expl ? (
-            <T size={12} c="tx2">
+            <T size={12.5} c="tx2" style={{ marginTop: 2 }}>
               {q.expl}
             </T>
           ) : null}
-        </View>
+        </Memo>
       ) : null}
     </Screen>
   );
 }
 
 export function Result({ r }: { r: QuizResult }) {
+  const t = useT();
   const nav = useNav();
   const { S } = useStore();
   const pct = r.total ? Math.round((r.correct / r.total) * 100) : 0;
@@ -285,7 +288,7 @@ export function Result({ r }: { r: QuizResult }) {
     <Screen
       dock={
         <>
-          <Btn label={wn ? '↻ 오답만 다시 풀기' : '↻ 한 번 더 풀기'} onPress={retry} />
+          <Btn label={wn ? '오답만 다시 풀기' : '한 번 더 풀기'} onPress={retry} />
           <Btn label="홈으로" kind="secondary" onPress={() => nav.reset()} />
         </>
       }
@@ -293,19 +296,17 @@ export function Result({ r }: { r: QuizResult }) {
       <Row gap={12} style={{ marginTop: 6, marginBottom: 12 }}>
         {sticker ? <StickerView id={sticker} size={52} /> : null}
         <View style={{ flex: 1 }}>
-          <T size={19} w="700">
-            학습 완료
-          </T>
-          <T size={11} c="tx3" mono lines={1}>
+          <Highlight size={26}>학습 완료</Highlight>
+          <T size={12} c="tx3" lines={1}>
             {r.title} · {r.total}문제
           </T>
         </View>
       </Row>
-      <Card>
-        <Row gap={14}>
-          <ScoreCircle pct={pct} label="정답률" />
+      <Memo i={0} tape="left" tilt={-1}>
+        <Row gap={12}>
+          <ScoreCircle pct={pct} size={80} />
           <View style={{ flex: 1 }}>
-            <T size={13.5} w="700">
+            <T hand size={16}>
               {r.total}문제 중 {r.correct}문제 정답
             </T>
             <T size={12} c="tx2">
@@ -313,16 +314,19 @@ export function Result({ r }: { r: QuizResult }) {
             </T>
           </View>
         </Row>
-      </Card>
+      </Memo>
       {bt ? (
         <Card tone="ac" style={{ marginTop: 12 }}>
           <Row>
             <T size={12} c="tx2" style={{ flex: 1 }}>
               {r.bonus.map((b) => `${b[0]} +${b[1]}`).join(' · ')} 크레딧
             </T>
-            <T w="700" mono c="ac">
-              +{bt}
-            </T>
+            <Row gap={3}>
+              <Icon name="heartFill" size={18} color={t.ac} />
+              <T pen size={18} c="ac">
+                +{bt}
+              </T>
+            </Row>
           </Row>
         </Card>
       ) : null}
@@ -346,7 +350,7 @@ export function Result({ r }: { r: QuizResult }) {
         ))
       ) : (
         <Card tone="gd" style={{ alignItems: 'center' }}>
-          <T w="700" c="gd">
+          <T hand size={16} c="gd">
             틀린 문제가 없어요!
           </T>
         </Card>

@@ -44,7 +44,7 @@ export default function Shop() {
         title="십이간지 스티커"
         onBack={() => nav.back()}
         right={
-          <Text style={{ fontFamily: MONO, fontWeight: '700', color: t.ac }}>✦ {S.credits}</Text>
+          <Text style={{ fontFamily: MONO, fontWeight: '700', color: t.ac }}>크레딧 {S.credits}</Text>
         }
       />
       <T size={12} c="tx2">

@@ -1,9 +1,9 @@
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNav } from '../core/nav';
 import { quizRoute } from '../core/quiz-start';
 import { useStore, todayKey } from '../core/store';
-import { MONO } from '../core/theme';
-import { Btn, Card, IconBtn, Row, Screen, SectionTitle, T, useT } from '../core/ui';
+import { HAND, PEN } from '../core/theme';
+import { Btn, Card, CheckBox, Highlight, Icon, IconBtn, LabelTape, Memo, Row, Screen, SectionTitle, T, useT } from '../core/ui';
 import { WD, prevDayKey } from '../logic/dates';
 import { visibleStreak } from '../logic/rewards';
 
@@ -44,187 +44,193 @@ export default function Home() {
     ]);
   }
 
+  const quizToday = S.bonusDay === today && S.quizBonus > 0;
+  const diaryToday = !!S.diary[today]?.text?.trim();
+  const nextSet = S.sets.find((x) => x.score == null) ?? S.sets[0];
+  const todo: { on: boolean; label: string; go: () => void }[] = [
+    {
+      on: quizToday,
+      label: quizToday ? '오늘 퀴즈 풀었어요' : nextSet ? `${nextSet.title} 풀어 보기` : '시험지 찍어서 퀴즈 만들기',
+      go: () => (nextSet ? openSet(nextSet.id) : nav.go({ name: 'scan', mode: 'quiz' })),
+    },
+    { on: w === 0, label: w ? `오답노트 ${w}문제 다시 풀기` : '오답노트 다 비웠어요', go: () => nav.go({ name: 'wrong' }) },
+    { on: diaryToday, label: diaryToday ? '다이어리 오늘 칸 채웠어요' : '다이어리에 오늘 한 줄 쓰기', go: () => nav.go({ name: 'day', d: today }) },
+  ];
+  const dots = Math.min(7, streak);
+
   return (
     <Screen
       dock={
-        <Row>
-          <Btn label="📷 시험지 스캔" style={{ flex: 1.4 }} onPress={() => nav.go({ name: 'scan', mode: 'quiz' })} />
-          <Btn label="단어장 스캔" kind="secondary" style={{ flex: 1 }} onPress={() => nav.go({ name: 'scan', mode: 'word' })} />
+        <Row gap={6}>
+          <Btn label="시험지 찍기" icon="camera" style={{ flex: 1.4 }} onPress={() => nav.go({ name: 'scan', mode: 'quiz' })} />
+          <Btn label="단어장 찍기" kind="secondary" style={{ flex: 1 }} onPress={() => nav.go({ name: 'scan', mode: 'word' })} />
         </Row>
       }
     >
-      <Row style={{ alignItems: 'flex-start', marginTop: 4, marginBottom: 8 }}>
-        <View style={{ flex: 1 }}>
-          <T size={22} w="700">
-            오늘의 복습
-          </T>
-          <T size={12} c="tx2">
-            {now.getMonth() + 1}월 {now.getDate()}일 {WD[now.getDay()]}요일
-          </T>
-        </View>
-        <Card style={{ paddingVertical: 6, paddingHorizontal: 9 }}>
-          <Text style={{ color: t.tx, fontWeight: '700', fontSize: 12, fontFamily: MONO }}>
-            {streak}
-            <Text style={{ color: t.tx2, fontFamily: undefined }}> 일 연속</Text>
-          </Text>
-        </Card>
-        <IconBtn label="⚙" a11y="설정" onPress={() => nav.go({ name: 'settings' })} />
-      </Row>
-
-      <View style={{ backgroundColor: t.hero, borderRadius: 14, padding: 16, marginTop: 6 }}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <T size={10} c="heroS" mono>
-            외울래 · 오늘 남은 복습
-          </T>
-          <Pressable
-            onPress={() => nav.go({ name: 'shop' })}
-            style={{ borderWidth: 1, borderColor: 'rgba(255,255,255,0.26)', backgroundColor: 'rgba(255,255,255,0.13)', borderRadius: 99, paddingHorizontal: 10, paddingVertical: 3 }}
-          >
-            <Text style={{ color: t.heroI, fontSize: 11, fontWeight: '700' }}>✦ 크레딧 {S.credits}</Text>
+      <Row style={{ justifyContent: 'space-between', marginTop: 2 }}>
+        <LabelTape text={`${now.getMonth() + 1}.${now.getDate()} ${WD[now.getDay()]}요일`} />
+        <Row gap={8}>
+          <Pressable onPress={() => nav.go({ name: 'shop' })} accessibilityRole="button" accessibilityLabel={`크레딧 ${S.credits}`} hitSlop={6}>
+            <Row gap={4}>
+              <Icon name="sparkle" size={20} color={t.ac} />
+              <T hand size={17}>
+                {S.credits}
+              </T>
+            </Row>
           </Pressable>
+          <IconBtn icon="gear" a11y="설정" onPress={() => nav.go({ name: 'settings' })} />
         </Row>
-        <T size={16} w="700" c="heroI" style={{ marginTop: 8 }}>
-          {w ? `오답 ${w}문제만 다시 풀면\n이번 단원 마무리예요` : '시험지를 찍으면\n바로 다시 풀 수 있는 문제가 돼요'}
-        </T>
-        <T size={11} c="heroS" style={{ marginTop: 6 }}>
-          필기·정답 표시는 빼고 문제만 다시 만들어 드려요.
-        </T>
-      </View>
-
-      <Row gap={0} style={{ borderWidth: 1, borderColor: t.ln, borderRadius: 10, backgroundColor: t.sf, marginTop: 12 }}>
-        {[
-          [`${avg}%`, '평균 정답률'],
-          [String(week), '이번 주 문항'],
-          [String(streak), '연속 학습일'],
-        ].map(([v, l], i) => (
-          <View key={l} style={{ flex: 1, alignItems: 'center', paddingVertical: 10, borderLeftWidth: i ? 1 : 0, borderLeftColor: t.ln }}>
-            <T size={17} w="700" mono>
-              {v}
-            </T>
-            <T size={11} c="tx2">
-              {l}
-            </T>
-          </View>
-        ))}
       </Row>
 
-      <Card onPress={() => nav.go({ name: 'gen' })} style={{ marginTop: 10, borderColor: t.acL }}>
-        <Row>
-          <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: t.ac, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: t.acI }}>✦</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <T size={13.5} w="700">
-              AI 문제 생성{S.pro ? ' · PRO' : ''}
-            </T>
-            <T size={11} c="tx2">
-              주제만 적으면 문제 자동 생성 · 1회 1크레딧
-            </T>
-          </View>
-          <T c="tx3">›</T>
-        </Row>
-      </Card>
+      <Highlight size={34} style={{ marginTop: 8 }}>
+        오늘의 복습
+      </Highlight>
 
-      <Row gap={7} style={{ marginTop: 10 }}>
+      <Memo i={0} tape="left" tilt={-1.2} style={{ marginTop: 14 }}>
+        <T hand size={19} style={{ lineHeight: 28 }}>
+          {w ? `오답 ${w}문제만 다시 풀면\n이번 단원 끝!` : S.sets.length ? '오답이 하나도 없어요\n새 시험지를 찍어 볼까요?' : '시험지를 찍으면\n바로 다시 푸는 문제가 돼요'}
+        </T>
+        <Row gap={5} style={{ marginTop: 8 }}>
+          {Array.from({ length: 7 }, (_, k) => (
+            <Icon key={k} name={k < dots ? 'heartFill' : 'heart'} size={20} color={k < dots ? t.ac : t.tx3} />
+          ))}
+        </Row>
+        <T size={12.5} c="heroS" style={{ marginTop: 4 }}>
+          {streak ? `${streak}일째 이어서 하는 중` : '오늘부터 하트를 채워 봐요'} · 평균 {avg}점 · 이번 주 {week}문제
+        </T>
+      </Memo>
+
+      <Memo i={1} tape="right" tilt={0.8} style={{ marginTop: 10 }}>
+        <T pen size={20} style={{ marginBottom: 4 }}>
+          TO DO
+        </T>
+        <View style={{ gap: 2 }}>
+          {todo.map((x) => (
+            <Pressable key={x.label} onPress={x.go} accessibilityRole="button" style={{ minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <CheckBox on={x.on} />
+              <T
+                hand
+                size={16}
+                lines={1}
+                style={[{ flex: 1 }, x.on && { textDecorationLine: 'line-through', opacity: 0.55 }]}
+              >
+                {x.label}
+              </T>
+            </Pressable>
+          ))}
+        </View>
+      </Memo>
+
+      <Row gap={4} style={{ marginTop: 14, justifyContent: 'space-between' }}>
         {(
           [
-            ['📒', '단어장', 'words'],
-            ['❗', w ? `오답노트 ${w}` : '오답노트', 'wrong'],
-            ['📅', '다이어리', 'diary'],
-            ['🐯', '스티커', 'shop'],
+            ['book', '단어장', 'words', -6, t.memo[3]],
+            ['wrong', '오답노트', 'wrong', 5, t.memo[0]],
+            ['calendar', '다이어리', 'diary', -3, t.memo[2]],
+            ['star', '스티커', 'shop', 7, t.memo[1]],
           ] as const
-        ).map(([e, l, r]) => (
+        ).map(([ic, l, r, rot, bg]) => (
           <Pressable
             key={r}
             onPress={() => nav.go({ name: r })}
-            style={({ pressed }) => ({
-              flex: 1,
-              borderWidth: 1,
-              borderColor: t.ln,
-              backgroundColor: t.sf,
-              borderRadius: 10,
-              paddingVertical: 10,
-              alignItems: 'center',
-              gap: 3,
-              opacity: pressed ? 0.7 : 1,
-            })}
+            accessibilityRole="button"
+            accessibilityLabel={r === 'wrong' && w ? `오답노트 ${w}문제` : l}
+            style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 4, opacity: pressed ? 0.7 : 1 })}
           >
-            <Text style={{ fontSize: 20 }}>{e}</Text>
-            <T size={11.5} w="700">
+            <View style={[st.sticker, { backgroundColor: bg, borderColor: t.dark ? t.ln2 : '#FFFFFF', transform: [{ rotate: `${rot}deg` }] }]}>
+              <Icon name={ic} size={30} />
+              {r === 'wrong' && w ? (
+                <View style={[st.badge, { backgroundColor: t.ac }]}>
+                  <Text style={{ color: t.acI, fontFamily: HAND, fontSize: 14 }}>{w}</Text>
+                </View>
+              ) : null}
+            </View>
+            <T hand size={14}>
               {l}
             </T>
           </Pressable>
         ))}
       </Row>
 
+      <Card onPress={() => nav.go({ name: 'gen' })} style={{ marginTop: 14, transform: [{ rotate: '-0.5deg' }] }}>
+        <Row>
+          <Icon name="sparkle" size={26} color={t.ac} />
+          <View style={{ flex: 1 }}>
+            <T hand size={16}>
+              AI 문제 만들기{S.pro ? ' · PRO' : ''}
+            </T>
+            <T size={11.5} c="tx2">
+              주제만 적으면 문제를 만들어 줘요 · 1회 1크레딧
+            </T>
+          </View>
+          <View style={{ transform: [{ scaleX: -1 }] }}>
+            <Icon name="back" size={16} color={t.tx3} />
+          </View>
+        </Row>
+      </Card>
+
       <SectionTitle title="내 학습 세트" right={S.pro ? `${S.sets.length}개` : `${S.sets.length}/${FREE_SET_LIMIT}`} />
-      <View style={{ gap: 7 }}>
-        {S.sets.length ? (
-          S.sets.map((s) => (
-            <Card key={s.id} onPress={() => openSet(s.id)} onLongPress={() => setMenu(s.id)}>
-              <Row>
-                <View
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 8,
-                    borderWidth: 1,
-                    borderColor: s.src === 'ai' ? t.ac : t.ln,
-                    backgroundColor: s.src === 'ai' ? t.ac : t.sf2,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Text style={{ color: s.src === 'ai' ? t.acI : t.tx2 }}>{s.src === 'ai' ? '✦' : '▤'}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <T size={13.5} w="700" lines={1}>
-                    {s.title}
-                  </T>
-                  <T size={11} c="tx2" mono>
-                    {s.qs.length}문항{s.src === 'ai' ? ' · AI 생성' : s.src === 'sample' ? ' · 예시' : ''}
-                  </T>
-                </View>
+      {S.sets.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginHorizontal: -2 }}>
+          {S.sets.map((s, k) => (
+            <Memo
+              key={s.id}
+              i={k + 3}
+              tape={k % 2 ? 'right' : 'left'}
+              tilt={k % 2 ? 1.6 : -1.6}
+              pad={12}
+              onPress={() => openSet(s.id)}
+              onLongPress={() => setMenu(s.id)}
+              style={{ width: '45%', marginBottom: 14 }}
+            >
+              <T hand size={15} lines={2} style={{ minHeight: 44 }}>
+                {s.title}
+              </T>
+              <Row style={{ justifyContent: 'space-between', marginTop: 4 }}>
+                <T size={11.5} c="tx2">
+                  {s.qs.length}문항{s.src === 'ai' ? ' · AI' : s.src === 'sample' ? ' · 예시' : ''}
+                </T>
                 <ScoreTag score={s.score} />
               </Row>
-            </Card>
-          ))
-        ) : (
-          <Card style={{ borderStyle: 'dashed', alignItems: 'center' }}>
-            <T size={12} c="tx2">
-              아직 학습 세트가 없어요
-            </T>
-          </Card>
-        )}
-      </View>
-      <T size={10.5} c="tx3" center style={{ marginTop: 14 }}>
+            </Memo>
+          ))}
+        </View>
+      ) : (
+        <Card style={{ borderStyle: 'dashed', alignItems: 'center' }}>
+          <T hand size={14} c="tx2">
+            아직 학습 세트가 없어요
+          </T>
+        </Card>
+      )}
+      <T size={11} c="tx3" center style={{ marginTop: 6 }}>
         세트를 길게 누르면 지울 수 있어요
       </T>
     </Screen>
   );
 }
 
+const st = StyleSheet.create({
+  sticker: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    borderWidth: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#5A3A44',
+    shadowOpacity: 0.22,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  badge: { position: 'absolute', top: -6, right: -6, minWidth: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+});
+
 export function ScoreTag({ score }: { score: number | null }) {
   const t = useT();
-  if (score == null)
-    return (
-      <View style={{ borderWidth: 1, borderColor: t.acL, backgroundColor: t.acS, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 }}>
-        <Text style={{ color: t.ac, fontSize: 11, fontWeight: '700', fontFamily: MONO }}>NEW</Text>
-      </View>
-    );
-  const good = score >= 80;
+  const good = score != null && score >= 80;
+  const fg = score == null ? t.ac : good ? t.gd : t.bd;
   return (
-    <View
-      style={{
-        borderWidth: 1,
-        borderColor: good ? t.gdL : t.bdL,
-        backgroundColor: good ? t.gdS : t.bdS,
-        borderRadius: 6,
-        paddingHorizontal: 7,
-        paddingVertical: 2,
-      }}
-    >
-      <Text style={{ color: good ? t.gd : t.bd, fontSize: 11, fontWeight: '700', fontFamily: MONO }}>{score}%</Text>
-    </View>
+    <Text style={{ color: fg, fontSize: 18, fontFamily: PEN }}>{score == null ? 'NEW' : `${score}점`}</Text>
   );
 }

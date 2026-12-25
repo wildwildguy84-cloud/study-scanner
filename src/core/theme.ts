@@ -1,6 +1,11 @@
 /**
- * 3종 테마 (미리보기 시제품의 색 토큰 그대로)
+ * 다꾸(다이어리 꾸미기) 테마 3종. 저장된 테마 값(blue/white/dark)은 그대로 두고 모양만 바꿨다.
+ *  blue  → 핑크 다이어리 (기본)
+ *  white → 하늘 다이어리
+ *  dark  → 밤 다이어리
  */
+import type { ImageSourcePropType } from 'react-native';
+
 export type ThemeId = 'blue' | 'white' | 'dark';
 
 export type Theme = {
@@ -27,88 +32,126 @@ export type Theme = {
   hero: string;
   heroI: string;
   heroS: string;
+  /** 모눈 속지 */
+  grid: ImageSourcePropType;
+  /** 메모지 색 4가지 (돌아가며 씀) */
+  memo: [string, string, string, string];
+  /** 큰 버튼 라벨 테이프 */
+  label: ImageSourcePropType;
+  labelTx: string;
+  /** 보조 버튼 라벨 테이프 */
+  label2: ImageSourcePropType;
+  label2Tx: string;
+  /** 형광펜·테이프 위 글자 색 */
+  ink: string;
 };
 
-const blue: Theme = {
+const IMG = {
+  grid: require('../../assets/diary/grid.png'),
+  gridDark: require('../../assets/diary/grid_dark.png'),
+  pink: require('../../assets/diary/label_pink.png'),
+  sky: require('../../assets/diary/label_sky.png'),
+  ink: require('../../assets/diary/label_ink.png'),
+  paper: require('../../assets/diary/label_paper.png'),
+};
+
+const pink: Theme = {
   id: 'blue',
   dark: false,
-  bg: '#F1F5F9',
+  bg: '#FFFCF6',
   sf: '#FFFFFF',
-  sf2: '#F8FAFC',
-  tx: '#1E293B',
-  tx2: '#64748B',
-  tx3: '#94A3B8',
-  ln: '#E2E8F0',
-  ln2: '#CBD5E1',
-  ac: '#2563EB',
+  sf2: '#FFF7F2',
+  tx: '#3B3036',
+  tx2: '#7A6870',
+  tx3: '#A8979E',
+  ln: '#EEE2E5',
+  ln2: '#DCCBD0',
+  ac: '#C2456B',
   acI: '#FFFFFF',
-  acS: '#EFF6FF',
-  acL: '#BFDBFE',
-  gd: '#047857',
-  gdS: '#ECFDF5',
-  gdL: '#A7F3D0',
-  bd: '#DC2626',
-  bdS: '#FEF2F2',
-  bdL: '#FECACA',
-  hero: '#1E293B',
-  heroI: '#F8FAFC',
-  heroS: '#CBD5E1',
+  acS: '#FFE6EC',
+  acL: '#F2B3C4',
+  gd: '#2E8A5E',
+  gdS: '#E0F3E8',
+  gdL: '#A6D9BD',
+  bd: '#D9573D',
+  bdS: '#FFE9E2',
+  bdL: '#F3B6A6',
+  hero: '#FFDEE4',
+  heroI: '#3B3036',
+  heroS: '#8A5A68',
+  grid: IMG.grid,
+  memo: ['#FFDEE4', '#FFF0C4', '#D6EEE2', '#DAE8FC'],
+  label: IMG.pink,
+  labelTx: '#4E1E2D',
+  label2: IMG.ink,
+  label2Tx: '#FFFFFF',
+  ink: '#3B3036',
 };
 
-const white: Theme = {
-  ...blue,
+const sky: Theme = {
+  ...pink,
   id: 'white',
-  bg: '#EEF2F6',
-  sf2: '#E7EDF4',
-  tx: '#0F172A',
-  tx2: '#475569',
-  tx3: '#64748B',
-  ln: '#D8E0EA',
-  ln2: '#C3CEDB',
-  ac: '#0F172A',
-  acS: '#E2E8F0',
-  acL: '#CBD5E1',
-  gd: '#15803D',
-  gdS: '#EFF8F2',
-  gdL: '#BBE7C8',
-  bd: '#B91C1C',
-  bdS: '#FDF0F0',
-  bdL: '#F3C6C6',
-  hero: '#334155',
+  bg: '#FBFDFF',
+  sf2: '#F3F8FE',
+  tx: '#2F3542',
+  tx2: '#66708A',
+  tx3: '#98A1B5',
+  ln: '#E0E8F3',
+  ln2: '#C9D5E6',
+  ac: '#3E78C2',
+  acS: '#E3EEFC',
+  acL: '#AFC9EE',
+  hero: '#DAE8FC',
+  heroI: '#2F3542',
+  heroS: '#5E6E80',
+  memo: ['#DAE8FC', '#FFF0C4', '#E6E0F7', '#D6EEE2'],
+  label: IMG.sky,
+  labelTx: '#18345A',
+  ink: '#2F3542',
 };
 
-const dark: Theme = {
+const night: Theme = {
   id: 'dark',
   dark: true,
-  bg: '#0F172A',
-  sf: '#1E293B',
-  sf2: '#172033',
-  tx: '#F8FAFC',
-  tx2: '#94A3B8',
-  tx3: '#64748B',
-  ln: '#293548',
-  ln2: '#3B4A63',
-  ac: '#8B5CF6',
-  acI: '#FFFFFF',
-  acS: 'rgba(139,92,246,0.14)',
-  acL: 'rgba(139,92,246,0.42)',
-  gd: '#34D399',
-  gdS: 'rgba(52,211,153,0.12)',
-  gdL: 'rgba(52,211,153,0.35)',
-  bd: '#F87171',
-  bdS: 'rgba(248,113,113,0.12)',
-  bdL: 'rgba(248,113,113,0.35)',
-  hero: '#241C3F',
-  heroI: '#F5F3FF',
-  heroS: '#C4B5FD',
+  bg: '#24222C',
+  sf: '#2F2C38',
+  sf2: '#2A2732',
+  tx: '#F4EEF1',
+  tx2: '#B9AEB4',
+  tx3: '#8A8088',
+  ln: '#3D3946',
+  ln2: '#514B5C',
+  ac: '#F08FAE',
+  acI: '#2A1820',
+  acS: 'rgba(240,143,174,0.14)',
+  acL: 'rgba(240,143,174,0.42)',
+  gd: '#7FD6A6',
+  gdS: 'rgba(127,214,166,0.12)',
+  gdL: 'rgba(127,214,166,0.35)',
+  bd: '#FF8F7A',
+  bdS: 'rgba(255,143,122,0.12)',
+  bdL: 'rgba(255,143,122,0.35)',
+  hero: '#4A3A48',
+  heroI: '#F4EEF1',
+  heroS: '#D2B7C3',
+  grid: IMG.gridDark,
+  memo: ['#4A3A48', '#4A4536', '#36463F', '#37404F'],
+  label: IMG.pink,
+  labelTx: '#4E1E2D',
+  label2: IMG.paper,
+  label2Tx: '#3B3036',
+  ink: '#F4EEF1',
 };
 
-export const THEMES: Record<ThemeId, Theme> = { blue, white, dark };
+export const THEMES: Record<ThemeId, Theme> = { blue: pink, white: sky, dark: night };
 
 export const THEME_LIST: { id: ThemeId; name: string; desc: string; swatch: string[] }[] = [
-  { id: 'blue', name: '스마트 블루', desc: '집중 · 신뢰 · 기본값', swatch: ['#F1F5F9', '#1E293B', '#2563EB'] },
-  { id: 'white', name: '미니멀 화이트', desc: '정갈 · 그레이 레이어', swatch: ['#EEF2F6', '#334155', '#0F172A'] },
-  { id: 'dark', name: '모던 다크', desc: '야간 · 집중', swatch: ['#0F172A', '#241C3F', '#8B5CF6'] },
+  { id: 'blue', name: '핑크 다이어리', desc: '모눈 속지 · 핑크 마테 · 기본값', swatch: ['#FFFCF6', '#FFDEE4', '#C2456B'] },
+  { id: 'white', name: '하늘 다이어리', desc: '모눈 속지 · 하늘색 메모지', swatch: ['#FBFDFF', '#DAE8FC', '#3E78C2'] },
+  { id: 'dark', name: '밤 다이어리', desc: '어두운 속지 · 밤에 보기 편해요', swatch: ['#24222C', '#4A3A48', '#F08FAE'] },
 ];
 
 export const MONO = 'monospace';
+/** 손글씨 글꼴 (App.tsx 에서 불러옴). 못 불러오면 기본 글꼴로 보인다. */
+export const PEN = 'NanumPen';
+export const HAND = 'GaeguBold';

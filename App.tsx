@@ -6,6 +6,7 @@
  */
 import { ActivityIndicator, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavProvider, useNav } from './src/core/nav';
 import { StoreProvider, useStore } from './src/core/store';
@@ -22,12 +23,20 @@ import Shop from './src/screens/Shop';
 import { WordSetup, Words, Wrong } from './src/screens/Words';
 
 export default function App() {
+  // 손글씨 글꼴. 못 불러와도(오류) 기본 글꼴로 그냥 보여 준다.
+  const [fontsOk, fontErr] = useFonts({
+    NanumPen: require('./assets/fonts/NanumPenScript.ttf'),
+    GaeguBold: require('./assets/fonts/GaeguBold.ttf'),
+  });
+  if (!fontsOk && !fontErr) {
+    return <View style={{ flex: 1, backgroundColor: '#FFFCF6' }} />;
+  }
   return (
     <SafeAreaProvider>
       <StoreProvider
         fallback={
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F1F5F9' }}>
-            <ActivityIndicator color="#2563EB" />
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFCF6' }}>
+            <ActivityIndicator color="#C2456B" />
           </View>
         }
       >
