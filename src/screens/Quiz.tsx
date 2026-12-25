@@ -8,7 +8,9 @@ import { useNav, type QuizResult, type Route } from '../core/nav';
 import { quizRoute } from '../core/quiz-start';
 import { useStore, todayKey } from '../core/store';
 import { StickerView } from '../core/sticker';
-import { MONO, PEN } from '../core/theme';
+import { MathText } from '../core/math';
+import { PEN } from '../core/theme';
+import { hasMatrix } from '../logic/math';
 import type { Q } from '../core/types';
 import { Bar, Btn, Card, Highlight, Icon, IconBtn, Input, LabelTape, Memo, PEN_CIRCLE, Row, Screen, ScoreCircle, SectionTitle, Tag, T, useT } from '../core/ui';
 
@@ -22,10 +24,19 @@ type P = { qs: Q[]; title: string; setId: string; retry?: boolean; back: Route['
 /** 빈칸(____)을 밑줄 칸으로 보여 준다 */
 function Stem({ text, formula }: { text: string; formula?: boolean }) {
   const t = useT();
+  const box = { backgroundColor: t.dark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.7)', borderRadius: 4, padding: 10 };
+  // 행렬이 들어 있으면 괄호 모양 행렬로 그린다
+  if (hasMatrix(text)) {
+    return (
+      <View style={box}>
+        <MathText text={text} size={18} style={{ fontWeight: '600' }} />
+      </View>
+    );
+  }
   const parts = text.split(/_{2,}/);
   return (
-    <View style={{ backgroundColor: t.dark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.7)', borderRadius: 4, padding: 10 }}>
-      <Text style={{ color: t.tx, fontSize: formula ? 15 : 16.5, fontWeight: '600', lineHeight: 28, fontFamily: formula ? MONO : undefined }}>
+    <View style={box}>
+      <Text style={{ color: t.tx, fontSize: formula ? 17 : 16.5, fontWeight: '600', lineHeight: 28 }}>
         {parts.map((p, i) => (
           <Text key={i}>
             {p}
@@ -208,9 +219,15 @@ export function Quiz(p: P) {
                 ) : null}
                 <Text style={{ fontFamily: PEN, fontSize: 26, color: ok ? t.gd : no ? t.bd : t.tx }}>{CIRCLED[k] ?? MK[k] ?? k + 1}</Text>
               </View>
-              <T hand size={17} style={[{ flex: 1 }, no && { textDecorationLine: 'line-through' }]}>
-                {c}
-              </T>
+              {hasMatrix(c) ? (
+                <View style={{ flex: 1 }}>
+                  <MathText text={c} size={16} />
+                </View>
+              ) : (
+                <T hand size={17} style={[{ flex: 1 }, no && { textDecorationLine: 'line-through' }]}>
+                  {c}
+                </T>
+              )}
               {ok ? <Icon name="check" size={24} color={t.gd} /> : no ? <Icon name="close" size={20} color={t.bd} /> : null}
             </Pressable>
           );

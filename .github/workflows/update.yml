@@ -32,6 +32,7 @@ jobs:
           node src/logic/logic.test.ts
           node src/logic/vocabTable.test.ts
           node src/ocr/hand.test.ts
+          node src/logic/math.test.ts
 
       - name: 라이브러리 설치
         run: |

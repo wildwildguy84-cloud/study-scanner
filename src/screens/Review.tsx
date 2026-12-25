@@ -3,6 +3,8 @@
  */
 import { useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
+import { MathText } from '../core/math';
+import { hasMatrix } from '../logic/math';
 import { useNav } from '../core/nav';
 import { quizRoute } from '../core/quiz-start';
 import { useStore } from '../core/store';
@@ -112,6 +114,11 @@ export function Review(p: { title: string; qs: Q[]; ai: boolean; shots: number; 
               ) : null}
               {q.stem != null ? (
                 <Input value={q.stem} onChangeText={(v) => edit(i, { stem: v })} multiline style={{ fontSize: 14 }} placeholder="문장 (빈칸은 ____)" />
+              ) : null}
+              {q.stem && hasMatrix(q.stem) ? (
+                <View style={{ paddingVertical: 4 }}>
+                  <MathText text={q.stem} size={15} />
+                </View>
               ) : null}
               <Input
                 value={q.prompt}
