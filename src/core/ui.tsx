@@ -13,6 +13,7 @@ import {
   Text,
   TextInput,
   View,
+  type ImageSourcePropType,
   type StyleProp,
   type TextInputProps,
   type TextStyle,
@@ -59,6 +60,19 @@ const LABEL_RED = require('../../assets/diary/label_red.png');
 export const HIGHLIGHT = require('../../assets/diary/hl.png');
 export const PEN_CIRCLE = require('../../assets/diary/pen_circle.png');
 
+/**
+ * 그림을 부모 크기에 맞춰 깔기.
+ * 안드로이드의 Image 는 require() 그림의 원래 크기를 기본 크기로 쓰므로,
+ * absoluteFill 만 주면 그림 원래 크기(수백 dp)로 커진다 → 감싸는 View 에 위치를 주고 그림은 100% 로.
+ */
+export function FillImage({ source, style, tint, opacity }: { source: ImageSourcePropType; style?: StyleProp<ViewStyle>; tint?: string; opacity?: number }) {
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, style]}>
+      <Image source={source} resizeMode="stretch" style={{ width: '100%', height: '100%', tintColor: tint, opacity }} />
+    </View>
+  );
+}
+
 /** 손으로 그린 아이콘 (흰색 그림을 원하는 색으로 칠해서 보여 준다) */
 export function Icon({ name, size = 24, color }: { name: IconName; size?: number; color?: string }) {
   const t = useT();
@@ -82,6 +96,7 @@ function Grain({ radius = 0 }: { radius?: number }) {
       source={GRAIN}
       resizeMode="repeat"
       style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}
+      imageStyle={{ width: '100%', height: '100%' }}
     />
   );
 }
@@ -128,7 +143,7 @@ export function T({ children, style, size = 15, w = '400', c = 'tx', mono, cente
 export function Highlight({ children, size = 30, style }: { children: ReactNode; size?: number; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[{ alignSelf: 'flex-start' }, style]}>
-      <Image source={HIGHLIGHT} resizeMode="stretch" style={{ position: 'absolute', left: -4, right: -4, bottom: size * 0.08, height: size * 0.62, opacity: 0.9 }} />
+      <FillImage source={HIGHLIGHT} opacity={0.9} style={{ left: -4, right: -4, top: size * 0.85, bottom: size * 0.1 }} />
       <T pen size={size} c="tx" style={{ paddingHorizontal: 2 }}>
         {children}
       </T>
@@ -143,7 +158,7 @@ export function LabelTape({ text, kind = 'dark', style }: { text: string; kind?:
   const fg = kind === 'dark' ? t.label2Tx : t.labelTx;
   return (
     <View style={[{ alignSelf: 'flex-start', paddingLeft: 14, paddingRight: 20, paddingVertical: 4 }, style]}>
-      <Image source={src} resizeMode="stretch" style={StyleSheet.absoluteFill} />
+      <FillImage source={src} />
       <Text style={{ color: fg, fontFamily: HAND, fontSize: 16, letterSpacing: 0.5 }}>{text}</Text>
     </View>
   );
@@ -184,7 +199,7 @@ export function Btn(p: {
         p.style,
       ]}
     >
-      <Image source={src} resizeMode="stretch" style={StyleSheet.absoluteFill} />
+      <FillImage source={src} />
       {p.icon ? <Icon name={p.icon} size={p.small ? 18 : 21} color={fg} /> : null}
       <Text style={{ color: fg, fontFamily: HAND, fontSize: p.small ? 17 : 20 }} numberOfLines={1}>
         {p.label}
@@ -409,7 +424,7 @@ export function Screen({ children, dock, scroll = true }: { children: ReactNode;
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }}>
-      <ImageBackground source={t.grid} resizeMode="repeat" style={StyleSheet.absoluteFill} />
+      <ImageBackground source={t.grid} resizeMode="repeat" style={StyleSheet.absoluteFill} imageStyle={{ width: '100%', height: '100%' }} />
       {scroll ? (
         <ScrollView
           style={{ flex: 1 }}
@@ -516,7 +531,7 @@ export function ScoreCircle({ pct, size = 96, label }: { pct: number; size?: num
   const color = pct >= 80 ? t.gd : pct >= 50 ? t.ac : t.bd;
   return (
     <View style={{ width: size * 1.25, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <Image source={PEN_CIRCLE} resizeMode="stretch" style={[StyleSheet.absoluteFill, { tintColor: color }]} />
+      <FillImage source={PEN_CIRCLE} tint={color} />
       <Text style={{ fontFamily: PEN, fontSize: size / 2.4, color: t.tx, lineHeight: size / 2.1 }}>{pct}점</Text>
       {label ? <Text style={{ fontSize: 12, fontFamily: HAND, color: t.tx2 }}>{label}</Text> : null}
     </View>
