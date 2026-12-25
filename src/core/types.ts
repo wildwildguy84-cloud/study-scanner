@@ -21,6 +21,7 @@ export type Q = {
   ai?: boolean; // AI 생성 문항
   word?: boolean; // 단어장 문항
   emoji?: string; // 이미지 연상 그림
+  concept?: string; // 힌트·심화 학습 개념 id (src/data/concepts.ts). 없으면 문제 글자로 찾는다
 };
 
 export type QSet = {

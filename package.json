@@ -6,7 +6,7 @@
   "scripts": {
     "start": "expo start",
     "test:parser": "node src/parser/parser.test.ts",
-    "test": "node src/parser/parser.test.ts && node src/logic/logic.test.ts && node src/logic/vocabTable.test.ts && node src/ocr/hand.test.ts && node src/logic/math.test.ts"
+    "test": "node src/parser/parser.test.ts && node src/logic/logic.test.ts && node src/logic/vocabTable.test.ts && node src/ocr/hand.test.ts && node src/logic/math.test.ts && node src/data/concepts.test.ts"
   },
   "dependencies": {}
 }

@@ -11,6 +11,8 @@ import { StickerView } from '../core/sticker';
 import { MathText } from '../core/math';
 import { PEN } from '../core/theme';
 import { hasMatrix } from '../logic/math';
+import { lessonFor } from '../data/concepts';
+import { HintBox } from './Lesson';
 import type { Q } from '../core/types';
 import { Bar, Btn, Card, Highlight, Icon, IconBtn, Input, LabelTape, Memo, PEN_CIRCLE, Row, Screen, ScoreCircle, SectionTitle, Tag, T, useT } from '../core/ui';
 
@@ -97,6 +99,7 @@ export function Quiz(p: P) {
   const [text, setText] = useState('');
   const log = useRef<AnswerLog[]>([]);
   const q = p.qs[i];
+  const lesson = q ? lessonFor(q) : null;
   const total = p.qs.length;
   const done = i + (res != null ? 1 : 0);
   const last = i === total - 1;
@@ -187,6 +190,7 @@ export function Quiz(p: P) {
       </Row>
 
       <QBody q={q} img={p.img} />
+      {lesson ? <HintBox key={q.id} lesson={lesson} /> : null}
 
       {q.type === 'mc' ? (
         (q.choices ?? []).map((c, k) => {
