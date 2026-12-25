@@ -5,10 +5,12 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import MlkitOcr from '../../modules/mlkit-ocr';
 import type { OcrLine } from '../parser/parser';
+import { splitHandwriting } from './hand';
 
 export async function recognizePage(imageUri: string): Promise<OcrLine[]> {
   const result = await MlkitOcr.recognize(imageUri);
-  return result.lines.map((l) => ({ text: l.text, frame: l.frame }));
+  // 단어별 글씨 진하기가 있으면(테스트 앱 7부터) 연필 손글씨를 따로 떼어 낸다
+  return splitHandwriting(result.lines);
 }
 
 /** 앱이 만든 임시 사진만 지운다. 앨범 원본은 건드리지 않는다(앨범 사진도 앱 캐시에 복사본으로 들어옴). */

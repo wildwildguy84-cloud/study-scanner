@@ -45,6 +45,12 @@ export function parseWordLines(lines: string[]): Word[] {
   });
 }
 
+/** 예문에서 단어(복수형·과거형 포함)를 빈칸으로 */
+export function blankOut(sentence: string, term: string): string {
+  const esc = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return sentence.replace(new RegExp(`\\b${esc}[a-z]*`, 'gi'), '_____');
+}
+
 function shuffle<T>(a: T[], rnd = Math.random): T[] {
   const b = [...a];
   for (let i = b.length - 1; i > 0; i--) {
@@ -58,7 +64,16 @@ function shuffle<T>(a: T[], rnd = Math.random): T[] {
 export function buildWordQuiz(words: Word[], mode: 'mc' | 'short', rnd = Math.random): Q[] {
   const mc = mode === 'mc' && words.length >= 4;
   return shuffle(words, rnd).map((w, i) => {
-    const base = { id: `wq${i}-${w.term}`, word: true, stem: w.mean, prompt: '', emoji: w.emoji, expl: `${w.term} = ${w.mean}` };
+    const ex = w.ex?.find((e) => e.toLowerCase().includes(w.term.toLowerCase()));
+    const base = {
+      id: `wq${i}-${w.term}`,
+      word: true,
+      stem: w.mean,
+      // 예문이 있으면 단어 자리를 빈칸으로 바꿔 힌트로 보여 준다
+      prompt: ex ? blankOut(ex, w.term) : '',
+      emoji: w.emoji,
+      expl: ex ? `${w.term} = ${w.mean}\n예) ${ex}` : `${w.term} = ${w.mean}`,
+    };
     if (!mc) return { ...base, type: 'short' as const, answer: w.term };
     const others = shuffle(words.filter((x) => x !== w), rnd).slice(0, 3).map((x) => x.term);
     const choices = shuffle([w.term, ...others], rnd);

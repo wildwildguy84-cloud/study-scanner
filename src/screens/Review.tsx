@@ -210,7 +210,10 @@ export function WordReview(p: { title: string; words: Word[]; ai: boolean; shots
 
   function save() {
     const id = uid('w');
-    const ws = valid.map((w) => ({ term: w.term.trim(), mean: w.mean.trim(), emoji: w.emoji ?? guessEmoji(w.mean) }));
+    const ws = valid.map((w) => {
+      const ex = (w.ex ?? []).map((e) => e.trim()).filter(Boolean);
+      return { term: w.term.trim(), mean: w.mean.trim(), emoji: w.emoji ?? guessEmoji(w.mean), ...(w.pos ? { pos: w.pos } : {}), ...(ex.length ? { ex } : {}) };
+    });
     update((d) => {
       d.wsets.unshift({ id, title: title.trim() || '단어장', words: ws, score: null, at: Date.now() });
     });
@@ -221,7 +224,7 @@ export function WordReview(p: { title: string; words: Word[]; ai: boolean; shots
     <Screen dock={<Btn label={`${valid.length}개 단어 저장하고 퀴즈`} onPress={save} disabled={!valid.length} />}>
       <Header title="단어 검토" onBack={() => nav.back()} right={<LinkBtn label={raw ? '단어' : '원문'} onPress={() => setRaw(!raw)} c="tx2" />} />
       <T size={12} c="tx2">
-        {p.ai ? 'AI 정밀 추출' : '기기 인식'} · 사진 {p.shots}장 · "영어 단어 + 뜻"이 한 줄에 있는 것을 뽑았어요
+        {p.ai ? 'AI 정밀 추출' : '기기 인식'} · 사진 {p.shots}장 · {words.some((w) => w.ex?.length) ? '단어·뜻풀이·예문 칸을 나눠서 뽑았어요' : '"영어 단어 + 뜻"이 한 줄에 있는 것을 뽑았어요'}
       </T>
       {!p.words.length ? (
         <Card tone="bd" style={{ marginTop: 8 }}>
@@ -243,14 +246,38 @@ export function WordReview(p: { title: string; words: Word[]; ai: boolean; shots
         <>
           <Input value={title} onChangeText={setTitle} bold style={{ marginTop: 10 }} accessibilityLabel="단어장 이름" />
           {words.map((w, i) => (
-            <Row key={i} style={{ marginTop: 8 }} gap={6}>
-              <Text style={{ fontSize: 20, width: 28, textAlign: 'center', color: t.tx3 }}>{w.emoji || guessEmoji(w.mean) || '·'}</Text>
-              <Input value={w.term} onChangeText={(v) => edit(i, { term: v })} placeholder="단어" autoCapitalize="none" style={{ flex: 1, fontFamily: MONO, fontSize: 14 }} />
-              <Input value={w.mean} onChangeText={(v) => edit(i, { mean: v, emoji: undefined })} placeholder="뜻" style={{ flex: 1, fontSize: 14 }} />
-              <Pressable onPress={() => setWords((a) => a.filter((_, k) => k !== i))} accessibilityLabel="삭제" hitSlop={6}>
-                <Text style={{ color: t.tx3, fontSize: 16, paddingHorizontal: 4 }}>✕</Text>
-              </Pressable>
-            </Row>
+            <View key={i} style={{ marginTop: 8, gap: 4 }}>
+              <Row gap={6}>
+                <Text style={{ fontSize: 20, width: 28, textAlign: 'center', color: t.tx3 }}>{w.emoji || guessEmoji(w.mean) || '·'}</Text>
+                <Input value={w.term} onChangeText={(v) => edit(i, { term: v })} placeholder="단어" autoCapitalize="none" style={{ flex: 1, fontFamily: MONO, fontSize: 14 }} />
+                {w.pos ? (
+                  <T size={12} c="tx3" mono>
+                    {w.pos}
+                  </T>
+                ) : null}
+                <Pressable onPress={() => setWords((a) => a.filter((_, k) => k !== i))} accessibilityLabel="삭제" hitSlop={6}>
+                  <Text style={{ color: t.tx3, fontSize: 16, paddingHorizontal: 4 }}>✕</Text>
+                </Pressable>
+              </Row>
+              <Input
+                value={w.mean}
+                onChangeText={(v) => edit(i, { mean: v, emoji: undefined })}
+                placeholder="뜻 (뜻풀이)"
+                multiline={w.mean.length > 24}
+                style={{ marginLeft: 34, fontSize: 14 }}
+              />
+              {w.ex?.length ? (
+                <Input
+                  value={w.ex.join('\n')}
+                  onChangeText={(v) => edit(i, { ex: v.split('\n') })}
+                  placeholder="예문 (한 줄에 하나)"
+                  multiline
+                  autoCapitalize="none"
+                  style={{ marginLeft: 34, fontSize: 13 }}
+                  accessibilityLabel={`${w.term} 예문`}
+                />
+              ) : null}
+            </View>
           ))}
           <Btn label="+ 단어 추가" kind="secondary" small style={{ marginTop: 12 }} onPress={() => setWords((a) => [...a, { term: '', mean: '' }])} />
         </>

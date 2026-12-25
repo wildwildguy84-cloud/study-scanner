@@ -14,6 +14,7 @@ export type Frame = { left: number; top: number; width: number; height: number }
 export type OcrLine = {
   text: string;
   frame?: Frame; // 위치 정보가 없으면 받은 순서 그대로 사용
+  hand?: boolean; // 연필·펜으로 쓴 손글씨 (src/ocr/hand.ts) → 문제가 아니라 학생이 쓴 답
 };
 
 export type Question = {
@@ -24,6 +25,7 @@ export type Question = {
   answer?: number; // 정답 보기 번호 (1부터), 정답표가 있을 때만
   needsFigure: boolean; // 그림·그래프·표가 필요한 문항으로 보이면 true
   rawText: string; // 이 문항으로 묶인 원문 (검토 화면용)
+  handAnswer?: string; // 이 문항 자리에 손으로 쓴 답 (연필 글씨)
 };
 
 export type ParseResult = {
@@ -84,7 +86,7 @@ export function orderLines(lines: OcrLine[]): { ordered: OcrLine[]; columns: 1 |
   const byY = (a: OcrLine, b: OcrLine) => a.frame!.top - b.frame!.top || a.frame!.left - b.frame!.left;
 
   if (!twoColumns) {
-    return { ordered: [...withFrame].sort(byY), columns: 1 };
+    return { ordered: readingOrder(withFrame), columns: 1 };
   }
 
   // 폭이 넓은 줄을 기준으로 영역(band)을 나누고, 영역마다 왼쪽 단 → 오른쪽 단
@@ -106,10 +108,29 @@ export function orderLines(lines: OcrLine[]): { ordered: OcrLine[]; columns: 1 |
     }
     const inBand = narrow.filter((l) => l.frame!.top >= band.top && l.frame!.top < band.bottom);
     const centerX = (l: OcrLine) => l.frame!.left + l.frame!.width / 2;
-    ordered.push(...inBand.filter((l) => centerX(l) < mid).sort(byY));
-    ordered.push(...inBand.filter((l) => centerX(l) >= mid).sort(byY));
+    ordered.push(...readingOrder(inBand.filter((l) => centerX(l) < mid)));
+    ordered.push(...readingOrder(inBand.filter((l) => centerX(l) >= mid)));
   }
   return { ordered, columns: 2 };
+}
+
+/**
+ * 위→아래, 같은 줄(높이가 겹침)이면 왼쪽→오른쪽.
+ * 같은 줄에 인쇄 글씨와 손글씨가 나란히 있을 때 손글씨가 조금 위에 있어도 문항 번호 뒤에 오게 한다.
+ */
+export function readingOrder(lines: OcrLine[]): OcrLine[] {
+  const sorted = [...lines].sort((a, b) => a.frame!.top - b.frame!.top || a.frame!.left - b.frame!.left);
+  const rows: { top: number; bottom: number; items: OcrLine[] }[] = [];
+  for (const l of sorted) {
+    const f = l.frame!;
+    const c = f.top + f.height / 2;
+    const row = rows[rows.length - 1];
+    if (row && c >= row.top && c <= row.bottom) {
+      row.items.push(l);
+      row.bottom = Math.max(row.bottom, Math.min(f.top + f.height, row.top + (row.bottom - row.top) * 1.5));
+    } else rows.push({ top: f.top, bottom: f.top + f.height, items: [l] });
+  }
+  return rows.flatMap((r) => r.items.sort((a, b) => a.frame!.left - b.frame!.left));
 }
 
 // ───────────────────────── 3. 글자 정리 ─────────────────────────
@@ -297,37 +318,55 @@ export function parseExam(lines: OcrLine[]): ParseResult {
   const warnings: string[] = [];
   const clean = lines.filter((l) => !isNoiseLine(l.text));
   const { ordered, columns } = orderLines(clean);
-  const texts = ordered.map((l) => normalizeText(l.text)).filter((t) => t.length > 0);
+  const items = ordered.map((l) => ({ t: normalizeText(l.text), hand: !!l.hand })).filter((x) => x.t.length > 0);
+  const texts = items.filter((x) => !x.hand).map((x) => x.t);
 
-  // 정답표 영역 분리
+  // 정답표 영역 분리 (인쇄 글씨 기준)
   let answerKey = new Map<number, number>();
-  const answerStart = texts.findIndex((t) => ANSWER_HEADER.test(t));
-  let body = texts;
-  if (answerStart >= 0) {
-    answerKey = parseAnswerKey(texts.slice(answerStart).join(' ').replace(ANSWER_HEADER, ''));
-    body = texts.slice(0, answerStart);
+  let bodyItems = items;
+  const answerStartItem = items.findIndex((x) => !x.hand && ANSWER_HEADER.test(x.t));
+  if (answerStartItem >= 0) {
+    answerKey = parseAnswerKey(
+      items
+        .slice(answerStartItem)
+        .filter((x) => !x.hand)
+        .map((x) => x.t)
+        .join(' ')
+        .replace(ANSWER_HEADER, ''),
+    );
+    bodyItems = items.slice(0, answerStartItem);
   }
 
+  // 문항 시작 줄 후보 (손글씨 줄은 번호로 보지 않는다)
+  const starts = bodyItems.map((x) => (x.hand ? null : matchQuestionStart(x.t)));
+  // 번호 n 뒤에 n+1 이 곧 이어 나오는지 (번호가 크게 건너뛰어도 진짜 문항 번호인지 확인용)
+  const followedBy = (i: number, n: number) => {
+    for (let j = i + 1; j < Math.min(bodyItems.length, i + 40); j++) if (starts[j]?.num === n + 1) return true;
+    return false;
+  };
+
   // 문항 시작 줄 찾기 — 번호가 1씩 늘어나는 것만 인정 (본문 속 "2." 같은 오인식 방지)
-  type Block = { num: number; lines: string[] };
+  type Block = { num: number; lines: string[]; hand: string[] };
   const blocks: Block[] = [];
   let expected: number | null = null;
-  for (const t of body) {
-    const qs = matchQuestionStart(t);
+  bodyItems.forEach((x, i) => {
+    const qs = starts[i];
     const acceptable =
       qs &&
       (expected === null
         ? qs.num <= 50 // 첫 문항은 시험지 중간 페이지일 수도 있으니 50번까지 허용
-        : qs.num >= expected && qs.num <= expected + 2); // 두 문항까지 놓친 경우 허용 (손글씨가 번호를 가린 경우)
+        : (qs.num >= expected && qs.num <= expected + 2) || // 두 문항까지 놓친 경우 허용 (손글씨가 번호를 가린 경우)
+          (qs.num > expected && qs.num <= expected + 20 && followedBy(i, qs.num))); // 크게 건너뛰어도 다음 번호가 이어지면 인정
     if (qs && acceptable) {
       for (let k = expected ?? qs.num; k < qs.num; k++) warnings.push(`${k}번 문항을 찾지 못했어요`);
-      blocks.push({ num: qs.num, lines: qs.rest ? [qs.rest] : [] });
+      blocks.push({ num: qs.num, lines: qs.rest ? [qs.rest] : [], hand: [] });
       expected = qs.num + 1;
     } else if (blocks.length > 0) {
-      blocks[blocks.length - 1].lines.push(t);
+      if (x.hand) blocks[blocks.length - 1].hand.push(x.t);
+      else blocks[blocks.length - 1].lines.push(x.t);
     }
     // 첫 문항 이전 줄(제목, 학교명 등)은 버린다
-  }
+  });
 
   const questions: Question[] = blocks.map((b) => {
     const rawText = b.lines.join('\n');
@@ -345,6 +384,8 @@ export function parseExam(lines: OcrLine[]): ParseResult {
       needsFigure: FIGURE_HINT.test(stem),
       rawText,
     };
+    const hand = b.hand.join(' ').replace(/\s+/g, ' ').trim();
+    if (hand) q.handAnswer = hand;
     const ans = answerKey.get(b.num);
     if (ans !== undefined && ans <= Math.max(choices.length, 5)) q.answer = ans;
     return q;
@@ -365,7 +406,7 @@ export function parseExam(lines: OcrLine[]): ParseResult {
     warnings.push('문항 번호를 찾지 못했어요');
   }
 
-  return { questions, orderedText: texts.join('\n'), columns, confidence, warnings };
+  return { questions, orderedText: items.map((x) => (x.hand ? `✎ ${x.t}` : x.t)).join('\n'), columns, confidence, warnings };
 }
 
 /**
@@ -378,7 +419,7 @@ export function parseExamPages(pages: OcrLine[][]): ParseResult {
   for (const page of pages) {
     const ordered = orderLines(page.filter((l) => !isNoiseLine(l.text)));
     if (ordered.columns === 2) columns = 2;
-    merged.push(...ordered.ordered.map((l) => ({ text: l.text }))); // 위치는 버림 → 순서 유지
+    merged.push(...ordered.ordered.map((l) => ({ text: l.text, ...(l.hand ? { hand: true } : {}) }))); // 위치는 버림 → 순서 유지
   }
   return { ...parseExam(merged), columns };
 }

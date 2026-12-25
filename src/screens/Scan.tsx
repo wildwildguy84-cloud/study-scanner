@@ -9,8 +9,10 @@ import { aiReady, preciseExtract } from '../ai/client';
 import { useNav } from '../core/nav';
 import { useStore } from '../core/store';
 import { Btn, Card, Header, Row, Screen, Switch, T, useT, useToast } from '../core/ui';
+import type { Word } from '../core/types';
 import { guessEmoji } from '../data/samples';
 import { fromParsed } from '../logic/convert';
+import { parseVocabTable } from '../logic/vocabTable';
 import { credit } from '../logic/rewards';
 import { parseWordLines } from '../logic/words';
 import { deletePhoto, keepPhoto, photoExists, recognizePagesSafe } from '../ocr/recognize';
@@ -106,7 +108,13 @@ export default function Scan({ mode }: { mode: 'quiz' | 'word' }) {
       setBusy({ pct: 90, step: 1, label: word ? '단어를 나누는 중' : '필기·채점 표시 걸러내는 중' });
       if (word) {
         const lines = pages.flat().map((l) => l.text);
-        const words = parseWordLines(lines).map((w) => ({ ...w, emoji: guessEmoji(w.mean) }));
+        // 표로 된 단어장(번호 | 단어(품사)·뜻풀이 | 예문)은 칸을 나눠서, 아니면 "단어 뜻" 줄로 읽는다
+        const tableWords: Word[] = [];
+        for (const pg of pages) {
+          const rows = parseVocabTable(pg);
+          if (rows) tableWords.push(...rows.map((r) => ({ term: r.term, mean: r.mean, pos: r.pos, ex: r.ex })));
+        }
+        const words = (tableWords.length ? tableWords : parseWordLines(lines)).map((w) => ({ ...w, emoji: guessEmoji(w.mean) }));
         nav.replace({ name: 'wreview', title: `단어장 · ${dateLabel}`, words, ai: false, shots: n, rawText: [...pageWarnings, ...lines].join('\n') });
       } else {
         const parsed = parseExamPages(pages);

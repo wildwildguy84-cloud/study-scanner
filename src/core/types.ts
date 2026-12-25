@@ -32,7 +32,7 @@ export type QSet = {
   at: number;
 };
 
-export type Word = { term: string; mean: string; emoji?: string };
+export type Word = { term: string; mean: string; emoji?: string; pos?: string; ex?: string[] }; // pos: 품사(n. v. …), ex: 예문
 
 export type WordSet = { id: string; title: string; words: Word[]; score: number | null; at: number };
 

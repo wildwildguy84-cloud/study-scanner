@@ -1,10 +1,12 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 
 export type OcrFrame = { left: number; top: number; width: number; height: number };
+/** 테스트 앱 7부터: 단어마다 글씨 진하기(ink 0~1), 획 밝기(inkL), 채도(sat), 인식 확신도(conf) */
+export type OcrWord = { text: string; frame: OcrFrame; ink?: number; inkL?: number; sat?: number; conf?: number };
 export type OcrNativeResult = {
   width: number;
   height: number;
-  lines: { text: string; frame?: OcrFrame }[];
+  lines: { text: string; frame?: OcrFrame; words?: OcrWord[] }[];
 };
 
 type MlkitOcrNative = { recognize(uri: string): Promise<OcrNativeResult> };

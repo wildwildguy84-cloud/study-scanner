@@ -3,6 +3,8 @@ package expo.modules.mlkitocr
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.graphics.Rect
 import android.media.ExifInterface
 import android.net.Uri
 import com.google.mlkit.vision.common.InputImage
@@ -18,7 +20,10 @@ import java.io.InputStream
 
 /**
  * 기기 안 ML Kit 한국어 글자 인식 (비용 0원).
- * 결과: { width, height, lines: [{ text, frame?: { left, top, width, height } }] }
+ * 결과: { width, height, lines: [{ text, frame?, words?: [{ text, frame, ink, inkL, sat, conf }] }] }
+ *
+ * words[].ink: 글자 획이 바탕보다 얼마나 진한지 (0~1). 인쇄 글씨는 진하고(0.6~0.85),
+ * 연필 손글씨는 흐리다(0.25~0.5). JS 쪽(src/ocr/hand.ts)이 한 장 안에서 두 무리로 나눠 손글씨를 찾는다.
  *
  * 사진은 InputImage.fromFilePath 대신 직접 읽는다.
  * (fromFilePath 가 일부 기기·경로에서 null 오류를 내서, 직접 읽고 크기를 줄인 뒤 넘긴다)
@@ -47,8 +52,12 @@ class MlkitOcrModule : Module() {
         promise.reject("E_IMAGE", "사진을 열 수 없어요 (${uri.take(80)}): ${e.message ?: e.javaClass.simpleName}", e)
         return@AsyncFunction
       }
-      val bitmap = loaded.first
-      val rotation = loaded.second
+      val bitmap = try {
+        upright(loaded.first, loaded.second)
+      } catch (e: Throwable) {
+        loaded.first
+      }
+      val rotation = if (bitmap === loaded.first) loaded.second else 0
 
       val image = try {
         InputImage.fromBitmap(bitmap, rotation)
@@ -73,6 +82,26 @@ class MlkitOcrModule : Module() {
                   "height" to box.height()
                 )
               }
+              // 단어마다 글씨 진하기 (손글씨 구분용). 회전이 남아 있으면 좌표가 안 맞으므로 건너뛴다.
+              if (rotation == 0) {
+                val words = ArrayList<Map<String, Any>>()
+                for (el in line.elements) {
+                  val b = el.boundingBox ?: continue
+                  val w = HashMap<String, Any>()
+                  w["text"] = el.text
+                  w["frame"] = mapOf("left" to b.left, "top" to b.top, "width" to b.width(), "height" to b.height())
+                  val st = inkStats(bitmap, b)
+                  if (st != null) {
+                    w["ink"] = st[0].toDouble()
+                    w["inkL"] = st[1].toDouble()
+                    w["sat"] = st[2].toDouble()
+                  }
+                  val conf = runCatching { el.javaClass.getMethod("getConfidence").invoke(el) as? Float }.getOrNull()
+                  if (conf != null) w["conf"] = conf.toDouble()
+                  words.add(w)
+                }
+                if (words.isNotEmpty()) item["words"] = words
+              }
               lines.add(item)
             }
           }
@@ -82,6 +111,67 @@ class MlkitOcrModule : Module() {
           promise.reject("E_OCR", e.message ?: "글자 인식에 실패했어요", e)
         }
     }
+  }
+
+  /** EXIF 회전을 실제로 적용해 똑바로 세운 비트맵 (글자 위치와 화소 위치를 맞추기 위해) */
+  private fun upright(src: Bitmap, rotation: Int): Bitmap {
+    if (rotation == 0) return src
+    val m = Matrix().apply { postRotate(rotation.toFloat()) }
+    val out = Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
+    if (out !== src) src.recycle()
+    return out
+  }
+
+  /**
+   * 상자 안 화소로 글씨 진하기를 잰다. [ink, inkL, sat]
+   *  bg   = 밝은 쪽 85% 지점 밝기 (종이)
+   *  inkL = 가장 어두운 12% 화소의 평균 밝기 (획)
+   *  ink  = (bg - inkL) / bg   — 진할수록 1에 가깝다
+   *  sat  = 획 화소의 채도 평균 (빨간 펜·파란 펜 구분용)
+   */
+  private fun inkStats(bmp: Bitmap, box: Rect): FloatArray? {
+    val l = box.left.coerceIn(0, bmp.width - 1)
+    val t = box.top.coerceIn(0, bmp.height - 1)
+    val r = box.right.coerceIn(l + 1, bmp.width)
+    val b = box.bottom.coerceIn(t + 1, bmp.height)
+    val w = r - l
+    val h = b - t
+    if (w < 3 || h < 3) return null
+    // 화소를 최대 약 3000개만 골라 본다 (속도)
+    val step = maxOf(1, Math.sqrt((w * h) / 3000.0).toInt())
+    val lums = ArrayList<Int>()
+    val sats = ArrayList<Float>()
+    val row = IntArray(w)
+    var y = t
+    while (y < b) {
+      bmp.getPixels(row, 0, w, l, y, w, 1)
+      var x = 0
+      while (x < w) {
+        val c = row[x]
+        val rr = (c shr 16) and 0xff
+        val gg = (c shr 8) and 0xff
+        val bb = c and 0xff
+        lums.add((rr * 299 + gg * 587 + bb * 114) / 1000)
+        val mx = maxOf(rr, gg, bb)
+        val mn = minOf(rr, gg, bb)
+        sats.add(if (mx == 0) 0f else (mx - mn).toFloat() / mx)
+        x += step
+      }
+      y += step
+    }
+    if (lums.size < 12) return null
+    val idx = lums.indices.sortedBy { lums[it] }
+    val bg = lums[idx[(idx.size * 0.85).toInt().coerceAtMost(idx.size - 1)]].toFloat()
+    val n = maxOf(3, (idx.size * 0.12).toInt())
+    var sumL = 0f
+    var sumS = 0f
+    for (k in 0 until n) {
+      sumL += lums[idx[k]]
+      sumS += sats[idx[k]]
+    }
+    val inkL = sumL / n
+    val ink = if (bg <= 1f) 0f else ((bg - inkL) / bg).coerceIn(0f, 1f)
+    return floatArrayOf(ink, inkL / 255f, sumS / n)
   }
 
   /** file://, 일반 경로, content:// 모두 연다. */

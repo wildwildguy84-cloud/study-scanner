@@ -32,6 +32,8 @@ jobs:
         run: |
           node src/parser/parser.test.ts
           node src/logic/logic.test.ts
+          node src/logic/vocabTable.test.ts
+          node src/ocr/hand.test.ts
 
       - name: 라이브러리 설치
         run: |
