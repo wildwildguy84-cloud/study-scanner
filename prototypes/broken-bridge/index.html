@@ -289,13 +289,28 @@
     document.getElementById('log').innerHTML = saved.log.map(r => `<li>${r.date} · ${r.type} · ${r.correct ? '맞음' : '틀림'}</li>`).join('') || '<li>아직 없어요</li>';
   }
 
+  // 사칙연산만 하는 작은 계산기 (eval 없이)
+  function evalArith(src) {
+    let i = 0;
+    const peek = () => src[i];
+    function num() {
+      if (peek() === '(') { i++; const v = expr(); if (src[i++] !== ')') throw 0; return v; }
+      if (peek() === '-') { i++; return -num(); }
+      const m = /^\d*\.?\d+/.exec(src.slice(i));
+      if (!m) throw 0; i += m[0].length; return parseFloat(m[0]);
+    }
+    function term() { let v = num(); while (peek() === '*' || peek() === '/') { const o = src[i++]; const r = num(); v = o === '*' ? v * r : v / r; } return v; }
+    function expr() { let v = term(); while (peek() === '+' || peek() === '-') { const o = src[i++]; const r = term(); v = o === '+' ? v + r : v - r; } return v; }
+    const v = expr(); if (i !== src.length) throw 0; return v;
+  }
+
   // 계산 메모: 숫자와 + - * / ( ) . 만 허용
   const calc = document.getElementById('calc');
   calc.oninput = () => {
     const v = calc.value.replace(/×/g, '*').replace(/÷/g, '/');
     if (!/^[0-9+\-*/(). ]*$/.test(v) || !v.trim()) { document.getElementById('calcOut').textContent = ''; return; }
     try {
-      const r = Function('"use strict";return (' + v + ')')();
+      const r = evalArith(v.replace(/\s+/g, ''));
       document.getElementById('calcOut').textContent = Number.isFinite(r) ? (+r.toFixed(4)).toString() : '';
     } catch { document.getElementById('calcOut').textContent = ''; }
   };
