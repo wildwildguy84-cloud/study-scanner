@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>외울래 시안: 무너진 다리</title>
-<meta name="claude:search" content="삼각비를 써야 강을 건널 수 있는 학습 게임 시안이에요. 강가를 따라 걸으며 거리와 탑을 바라본 각도를 재고, 강폭을 계산해 밧줄 길이를 넣으면 다리가 놓이거나 강에 빠져요. 수학 교육용 퍼즐 게임, 삼각비 연습.">
+<title>외울래 시안: 뗏목과 다리</title>
+<meta name="claude:search" content="수학 개념을 써야 강을 건널 수 있는 학습 게임 시안이에요. 1단계는 이차방정식으로 뗏목 크기를 정하고, 2단계는 강가를 따라 걸으며 거리와 탑을 바라본 각도를 재고, 강폭을 계산해 밧줄 길이를 넣으면 다리가 놓이거나 강에 빠져요. 수학 교육용 퍼즐 게임, 삼각비 연습.">
 <style>
   :root { --bg:#f6f1e7; --ink:#2b2a28; --muted:#6d685f; --water:#7fb7d9; --land:#b9d48b; --accent:#d9653b; --ok:#3d8b4f; --card:#fffdf8; --line:#d8d0c2; }
   :root[data-theme=dark] { --bg:#1d1c1a; --ink:#ece8e0; --muted:#a9a399; --water:#2f5f80; --land:#4f6b35; --accent:#f08a5d; --ok:#6cc27f; --card:#2a2826; --line:#47433d; }
@@ -39,14 +39,44 @@
   .keys { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; margin-top:10px; }
   .keys button { font-size:20px; padding:0; height:46px; background:var(--bg); color:var(--ink); border:1px solid var(--line); }
   .keys button.op { background:var(--line); font-weight:700; }
+  .tabs { display:flex; gap:6px; margin:8px 0; }
+  .tabs button { flex:1; background:var(--card); color:var(--ink); border:1px solid var(--line); font-size:14px; line-height:1.3; }
+  .tabs button[aria-selected=true] { background:var(--accent); color:#fff; border-color:var(--accent); }
   .pill { display:inline-block; font-size:12px; padding:2px 8px; border-radius:99px; background:var(--line); color:var(--ink); }
 </style>
 </head>
 <body>
 <main>
-  <h1>무너진 다리</h1>
-  <p class="sub">외울래 시안 · 삼각비 <span class="pill" id="helpLevel"></span></p>
+  <h1>강을 건너라</h1>
+  <p class="sub">외울래 시안 · 쉬운 단계부터 차례로 <span class="pill" id="helpLevel"></span></p>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabRaft" aria-selected="true">1단계 뗏목<br><small>이차방정식</small></button>
+    <button role="tab" id="tabBridge" aria-selected="false">2단계 무너진 다리<br><small>삼각비</small></button>
+  </div>
 
+  <section id="raftScene">
+  <div class="card story">
+    다리가 끊겨서 마을 사람들이 뗏목으로 강을 건너야 해요. 통나무 판(한 장에 1 m²)이 <b id="rA"></b>장 있고,
+    물살 때문에 뗏목은 <b>가로가 세로보다 <span id="rK"></span> m 길어야</b> 해요.
+    한 사람이 1 m²씩 타니까, <b>판을 남김없이 다 써야</b> 모두 건널 수 있어요. 세로를 몇 m로 할까요?
+  </div>
+
+  <svg id="raftSvg" viewBox="0 0 420 260" aria-label="통나무 판과 뗏목"></svg>
+
+  <div class="card">
+    <p class="msg sub" id="rHint"></p>
+    <div class="row">
+      <label for="rX">뗏목 세로</label>
+      <input id="rX" type="number" inputmode="decimal" step="0.1" placeholder="m">
+      <span>m</span>
+      <button id="rBuild">만들기</button>
+    </div>
+    <p class="msg" id="rMsg"></p>
+    <div class="row"><button class="ghost" id="rNext" hidden>다음 뗏목</button></div>
+  </div>
+  </section>
+
+  <section id="bridgeScene" hidden>
   <div class="card story" id="story">
     마을로 가는 다리가 무너졌어요. 강 건너편 바로 맞은편에 탑이 하나 보여요.
     밧줄을 던져 다리를 놓아야 하는데, <b>강폭을 모르면 밧줄 길이를 정할 수 없어요.</b>
@@ -76,6 +106,7 @@
     <p class="msg" id="msg"></p>
     <div class="row"><button class="ghost" id="next" hidden>다음 강으로</button></div>
   </div>
+  </section>
 
   <div class="card">
     <div class="row">
@@ -84,9 +115,9 @@
       <span class="readout">= <b id="calcOut"></b></span>
     </div>
     <div class="keys" id="keys"></div>
-    <div class="row" style="margin-top:8px"><button class="ghost" id="useCalc">이 값을 밧줄 길이에 넣기</button></div>
-    <p class="sub" style="margin-top:6px">사칙연산만 돼요. 삼각비 값은 아래 표에서 찾아요.</p>
-    <details id="tableBox">
+    <div class="row" style="margin-top:8px"><button class="ghost" id="useCalc">이 값을 답 칸에 넣기</button></div>
+    <p class="sub" style="margin-top:6px" id="calcNote">사칙연산만 돼요.</p>
+    <details id="tableBox" hidden>
       <summary>삼각비 표 (tan)</summary>
       <table id="tanTable"></table>
     </details>
@@ -119,8 +150,9 @@
   const STORE = 'oewoollae-proto-bridge';
 
   // 기기 안 저장. 저장소를 못 쓰는 환경이면 이 화면 안에서만 기억해요.
-  let saved = { wins: 0, log: [] };
+  let saved = { wins: 0, raftWins: 0, log: [] };
   try { saved = JSON.parse(localStorage.getItem(STORE)) || saved; } catch (e) {}
+  saved.raftWins = saved.raftWins || 0;
   let width, notes, done;
 
   function helpOn() { return saved.wins < 2; }
@@ -135,7 +167,7 @@
     msg.textContent = '';
     nextBtn.hidden = true;
     throwBtn.disabled = false;
-    helpEl.textContent = helpOn() ? '도움 켜짐: 보조선이 보여요' : '도움 꺼짐: 혼자 해 봐요';
+    showHelpPill();
     renderNotes();
     draw();
   }
@@ -232,10 +264,10 @@
     return s;
   }
 
-  function record(correct) {
-    saved.log.unshift({ type: '삼각비', date: new Date().toISOString().slice(0, 10), correct });
+  function record(correct, type = '삼각비') {
+    saved.log.unshift({ type, date: (() => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; })(), correct });
     saved.log = saved.log.slice(0, 20);
-    if (correct) saved.wins += 1;
+    if (correct) { if (type === '삼각비') saved.wins += 1; else saved.raftWins += 1; }
     save();
     renderLog();
   }
@@ -336,7 +368,8 @@
   };
   document.getElementById('useCalc').onclick = () => {
     const r = document.getElementById('calcOut').textContent;
-    if (r) { ropeIn.value = (+r).toFixed(1); ropeIn.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    const target = scene === 'raft' ? document.getElementById('rX') : ropeIn;
+    if (r) { target.value = +(+r).toFixed(2); target.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   };
 
   // 삼각비 표 (5°~85°)
@@ -355,8 +388,124 @@
   }
   tb.innerHTML = html;
 
+
+  // ---------- 1단계: 뗏목 (이차방정식) ----------
+  const rSvg = document.getElementById('raftSvg');
+  const rXIn = document.getElementById('rX');
+  const rMsg = document.getElementById('rMsg');
+  const rNext = document.getElementById('rNext');
+  const rBuild = document.getElementById('rBuild');
+  let rx, rk, rA, rDone;
+
+  function raftHelp() { return saved.raftWins < 2; }
+
+  function newRaft() {
+    rx = 3 + Math.floor(Math.random() * 7);   // 세로 3~9 m
+    rk = 1 + Math.floor(Math.random() * 5);   // 가로 - 세로 = 1~5 m
+    rA = rx * (rx + rk);
+    rDone = false;
+    document.getElementById('rA').textContent = rA;
+    document.getElementById('rK').textContent = rk;
+    document.getElementById('rHint').innerHTML = raftHelp()
+      ? `도움: 세로를 x m라 하면 가로는 (x + ${rk}) m예요. 넓이는 x × (x + ${rk}) = ${rA}. 곱하면 ${rA}, 차이는 ${rk}인 두 수를 찾아보세요.`
+      : '';
+    rXIn.value = '';
+    rMsg.textContent = '';
+    rNext.hidden = true;
+    rBuild.disabled = false;
+    showHelpPill();
+    drawRaft();
+  }
+
+  function drawRaft(x) {
+    const css = getComputedStyle(document.documentElement);
+    const c = (v) => css.getPropertyValue(v).trim();
+    rSvg.innerHTML = '';
+    rSvg.append(el('rect', { x: 0, y: 0, width: 420, height: 260, fill: c('--water') }));
+    rSvg.append(el('rect', { x: 0, y: 0, width: 110, height: 260, fill: c('--land') }));
+    rSvg.append(el('rect', { x: 380, y: 0, width: 40, height: 260, fill: c('--land') }));
+    rSvg.append(el('text', { x: 10, y: 22, 'font-size': 12, fill: c('--ink') }, `통나무 판 ${rA}장`));
+    rSvg.append(el('text', { x: 10, y: 40, 'font-size': 12, fill: c('--ink') }, `사람 ${rA}명`));
+    // 판 더미
+    const left = x ? Math.max(0, rA - Math.round(x * (x + rk))) : rA;
+    const piles = Math.min(left, 40);
+    for (let i = 0; i < piles; i++) {
+      rSvg.append(el('rect', { x: 12 + (i % 8) * 11, y: 56 + Math.floor(i / 8) * 7, width: 10, height: 5, fill: '#8a6a45' }));
+    }
+    if (left > 40) rSvg.append(el('text', { x: 12, y: 106, 'font-size': 11, fill: c('--ink') }, `+${left - 40}장`));
+    if (!x) {
+      rSvg.append(el('text', { x: 130, y: 135, 'font-size': 13, fill: c('--ink') }, '여기에 뗏목이 만들어져요'));
+      return;
+    }
+    // 뗏목: 세로 x(위아래), 가로 x+k(좌우), 1칸 = 1 m²
+    const w = x + rk, h = x;
+    const cols = Math.ceil(w), rows = Math.ceil(h);
+    const cell = Math.max(4, Math.floor(Math.min(250 / cols, 200 / rows)));
+    const ox = 120, oy = 130 - rows * cell / 2;
+    const g = el('g', {});
+    let used = 0;
+    for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
+      const filled = used < rA;
+      if (filled) used++;
+      g.append(el('rect', { x: ox + q * cell, y: oy + r * cell, width: cell - 1, height: cell - 1,
+        fill: filled ? '#8a6a45' : 'none', stroke: filled ? '#5e4630' : c('--accent'), 'stroke-dasharray': filled ? '' : '3 2' }));
+    }
+    g.append(el('text', { x: ox, y: oy - 6, 'font-size': 12, fill: c('--ink') }, `가로 ${+w.toFixed(2)} m`));
+    g.append(el('text', { x: ox + cols * cell + 4, y: oy + rows * cell / 2, 'font-size': 12, fill: c('--ink') }, `세로 ${+h.toFixed(2)}`));
+    rSvg.append(g);
+    return g;
+  }
+
+  rBuild.onclick = () => {
+    const x = parseFloat(rXIn.value);
+    if (!(x > 0)) { rMsg.textContent = '세로 길이를 0보다 큰 숫자로 넣어 주세요.'; return; }
+    if (x > 30) { rMsg.textContent = '그렇게 크면 강에 다 들어가지 않아요. 더 작은 수로 해 보세요.'; return; }
+    const area = x * (x + rk);
+    const g = drawRaft(x);
+    const fmt = (v) => +v.toFixed(2);
+    if (Math.abs(x - rx) < 0.05) {
+      rMsg.innerHTML = `<span class="ok">뗏목이 딱 맞아요!</span> 세로 ${rx} m, 가로 ${rx + rk} m, 넓이 ${rA} m²라서 ${rA}명이 모두 탔어요.`;
+      if (g) g.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(140px)' }], { duration: 1800, fill: 'forwards', easing: 'ease-in-out' });
+      record(true, '이차방정식');
+      rDone = true; rBuild.disabled = true; rNext.hidden = false;
+      if (saved.raftWins === 2) rMsg.innerHTML += '<br>두 번 건넜어요. 이제 도움말 없이 해 봐요.';
+      if (saved.raftWins >= 2) rMsg.innerHTML += '<br><span class="sub">준비되면 2단계 무너진 다리에 도전해 보세요.</span>';
+    } else if (area < rA) {
+      const n = Math.round(rA - area);
+      rMsg.innerHTML = `<span class="bad">뗏목이 작아요.</span> 세로 ${fmt(x)} m면 가로 ${fmt(x + rk)} m, 넓이 ${fmt(x)} × ${fmt(x + rk)} = ${fmt(area)} m²예요. 판이 약 ${n}장 남고 ${n}명이 못 탔어요. 세로를 조금 늘려 보세요.`;
+      record(false, '이차방정식');
+    } else {
+      const n = Math.round(area - rA);
+      rMsg.innerHTML = `<span class="bad">판이 모자라요.</span> 세로 ${fmt(x)} m면 넓이가 ${fmt(area)} m²라서 판이 약 ${n}장 부족해 구멍이 났어요. 세로를 조금 줄여 보세요.`;
+      record(false, '이차방정식');
+    }
+  };
+  rNext.onclick = newRaft;
+
+  // ---------- 단계 고르기 ----------
+  let scene = 'raft';
+  function showHelpPill() {
+    const on = scene === 'raft' ? raftHelp() : helpOn();
+    helpEl.textContent = on ? '도움 켜짐' : '도움 꺼짐: 혼자 해 봐요';
+  }
+  function setScene(s) {
+    scene = s;
+    document.getElementById('raftScene').hidden = s !== 'raft';
+    document.getElementById('bridgeScene').hidden = s !== 'bridge';
+    document.getElementById('tabRaft').setAttribute('aria-selected', s === 'raft');
+    document.getElementById('tabBridge').setAttribute('aria-selected', s === 'bridge');
+    document.getElementById('tableBox').hidden = s !== 'bridge';
+    document.getElementById('calcNote').textContent = s === 'bridge' ? '사칙연산만 돼요. 삼각비 값은 아래 표에서 찾아요.' : '사칙연산만 돼요. 곱해 보며 답을 확인해요.';
+    showHelpPill();
+    if (s === 'bridge') draw();
+  }
+  document.getElementById('tabRaft').onclick = () => setScene('raft');
+  document.getElementById('tabBridge').onclick = () => setScene('bridge');
+
   renderLog();
   newRiver();
+  newRaft();
+  setScene('raft');
 })();
 </script>
 </body>
