@@ -88,6 +88,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
           name: 테스트 앱 ${{ github.run_number }}
           body: 아래 Assets 에서 study-scanner.apk 를 눌러 설치하세요.
           make_latest: true
