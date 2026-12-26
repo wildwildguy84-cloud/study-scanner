@@ -37,6 +37,7 @@ jobs:
           node src/logic/math.test.ts
           node src/data/concepts.test.ts
           node src/listen/listen.test.ts
+          node src/listen/book.test.ts
 
       - name: 라이브러리 설치
         run: |

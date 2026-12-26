@@ -7,6 +7,10 @@ import android.graphics.Matrix
 import android.graphics.Rect
 import android.media.ExifInterface
 import android.net.Uri
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.nl.translate.TranslateLanguage
+import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.nl.translate.TranslatorOptions
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
@@ -33,11 +37,31 @@ class MlkitOcrModule : Module() {
     TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build())
   }
 
+  // 기기 안 영어→한국어 번역 (테스트 앱 9부터). 처음 한 번 번역 자료(약 30MB)를 받고, 그 뒤로는 인터넷 없이 된다.
+  private val translator by lazy {
+    Translation.getClient(
+      TranslatorOptions.Builder()
+        .setSourceLanguage(TranslateLanguage.ENGLISH)
+        .setTargetLanguage(TranslateLanguage.KOREAN)
+        .build()
+    )
+  }
+
   // 긴 변 기준 최대 크기. 이보다 크면 줄여서 메모리 부족을 막는다.
   private val maxSide = 3000
 
   override fun definition() = ModuleDefinition {
     Name("MlkitOcr")
+
+    AsyncFunction("translate") { text: String, promise: Promise ->
+      translator.downloadModelIfNeeded(DownloadConditions.Builder().build())
+        .continueWithTask { task ->
+          if (!task.isSuccessful) throw task.exception ?: Exception("번역 자료를 받지 못했어요")
+          translator.translate(text)
+        }
+        .addOnSuccessListener { out -> promise.resolve(out) }
+        .addOnFailureListener { e -> promise.reject("E_TRANSLATE", e.message ?: "번역에 실패했어요", e) }
+    }
 
     AsyncFunction("recognize") { uri: String, promise: Promise ->
       val context = appContext.reactContext
@@ -69,10 +93,11 @@ class MlkitOcrModule : Module() {
       recognizer.process(image)
         .addOnSuccessListener { text ->
           val lines = ArrayList<Map<String, Any>>()
-          for (block in text.textBlocks) {
+          for ((bi, block) in text.textBlocks.withIndex()) {
             for (line in block.lines) {
               val item = HashMap<String, Any>()
               item["text"] = line.text
+              item["block"] = bi // 테스트 앱 9부터: 문단(블록) 번호. 책 페이지는 이 순서대로 읽는다
               val box = line.boundingBox
               if (box != null) {
                 item["frame"] = mapOf(

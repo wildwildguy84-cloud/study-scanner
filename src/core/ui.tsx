@@ -1,11 +1,12 @@
 /**
  * 공용 화면 조각: 버튼, 카드, 헤더, 태그, 스위치, 막대, 토스트, 아래쪽 시트
  */
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
   Image,
   ImageBackground,
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -421,24 +422,85 @@ export function IconBtn({ label, onPress, a11y, icon }: { label?: string; onPres
 }
 
 // ───────── 화면 틀: 모눈 속지 + 스크롤 영역 + 아래 고정 버튼 ─────────
+/**
+ * 안드로이드는 화면이 끝까지(edge-to-edge) 그려져서 키보드가 올라와도 화면이 줄지 않는다.
+ * 그래서 키보드 높이만큼 아래를 비우고, 누른 입력칸이 키보드 위로 오게 스크롤한다. (다이어리 시험 일정 칸, 12-26)
+ */
+function useKeyboard(): number | null {
+  // 키보드 윗변의 화면 위치 (없으면 null)
+  const [top, setTop] = useState<number | null>(null);
+  useEffect(() => {
+    const a = Keyboard.addListener('keyboardDidShow', (e) => setTop(e.endCoordinates?.screenY ?? null));
+    const b = Keyboard.addListener('keyboardDidHide', () => setTop(null));
+    return () => {
+      a.remove();
+      b.remove();
+    };
+  }, []);
+  return top;
+}
+
 export function Screen({ children, dock, scroll = true }: { children: ReactNode; dock?: ReactNode; scroll?: boolean }) {
   const t = useT();
   const insets = useSafeAreaInsets();
+  const kbTop = useKeyboard();
+  const [pad, setPad] = useState(0); // 화면이 키보드만큼 줄지 않았을 때 아래에 비울 높이
+  const ref = useRef<any>(null);
+  const y = useRef(0);
+  const box = useRef<any>(null);
+  const root = useRef<any>(null);
+  const kb = kbTop != null;
+
+  useEffect(() => {
+    if (kbTop == null) return setPad(0);
+    // 화면 아래 끝이 키보드에 덮이는 만큼만 비운다 (안드로이드가 이미 줄여 줬으면 0)
+    root.current?.measureInWindow((_x: number, top: number, _w: number, height: number) => {
+      setPad(Math.max(0, Math.round(top + height - kbTop)));
+    });
+  }, [kbTop]);
+
+  useEffect(() => {
+    if (!kb || !scroll) return;
+    const id = setTimeout(() => {
+      const input: any = (TextInput as any).State?.currentlyFocusedInput?.();
+      if (!input?.measureInWindow || !box.current) return;
+      box.current.measureInWindow((_x: number, top: number, _w: number, height: number) => {
+        input.measureInWindow((_ix: number, iy: number, _iw: number, ih: number) => {
+          const visibleBottom = top + height - 12; // 스크롤 영역의 아래 끝 (키보드 바로 위)
+          const over = iy + ih - visibleBottom;
+          if (over > 0) ref.current?.scrollTo({ y: y.current + over + 8, animated: true });
+        });
+      });
+    }, 80);
+    return () => clearTimeout(id);
+  }, [kb, pad, scroll]);
+
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }}>
+    <View ref={root} collapsable={false} style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }}>
       <ImageBackground source={t.grid} resizeMode="repeat" style={StyleSheet.absoluteFill} imageStyle={{ width: '100%', height: '100%' }} />
       {scroll ? (
-        <ScrollView
-          style={{ flex: 1 }}
-          contentContainerStyle={{ padding: 16, paddingTop: 12, paddingBottom: 24 }}
-          keyboardShouldPersistTaps="handled"
-        >
-          {children}
-        </ScrollView>
+        <View ref={box} style={{ flex: 1 }} collapsable={false}>
+          <ScrollView
+            ref={ref}
+            style={{ flex: 1 }}
+            contentContainerStyle={{ padding: 16, paddingTop: 12, paddingBottom: 24 }}
+            keyboardShouldPersistTaps="handled"
+            onScroll={(e) => (y.current = e.nativeEvent.contentOffset.y)}
+            scrollEventThrottle={32}
+          >
+            {children}
+          </ScrollView>
+        </View>
       ) : (
         <View style={{ flex: 1, padding: 16, paddingTop: 12 }}>{children}</View>
       )}
-      {dock ? <View style={{ paddingHorizontal: 14, paddingTop: 8, paddingBottom: 12 + insets.bottom, gap: 6 }}>{dock}</View> : <View style={{ height: insets.bottom }} />}
+      {kb ? (
+        <View style={{ height: pad }} />
+      ) : dock ? (
+        <View style={{ paddingHorizontal: 14, paddingTop: 8, paddingBottom: 12 + insets.bottom, gap: 6 }}>{dock}</View>
+      ) : (
+        <View style={{ height: insets.bottom }} />
+      )}
     </View>
   );
 }

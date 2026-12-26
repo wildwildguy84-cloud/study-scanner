@@ -8,9 +8,15 @@ import type { OcrLine } from '../parser/parser';
 import { splitHandwriting } from './hand';
 
 export async function recognizePage(imageUri: string): Promise<OcrLine[]> {
+  return (await recognizePageBoth(imageUri)).lines;
+}
+
+/** lines: 손글씨를 떼어 낸 줄(시험지용) · plain: 기기가 준 그대로의 줄과 문단 번호(책 읽기용) */
+export async function recognizePageBoth(imageUri: string): Promise<{ lines: OcrLine[]; plain: OcrLine[] }> {
   const result = await MlkitOcr.recognize(imageUri);
   // 단어별 글씨 진하기가 있으면(테스트 앱 7부터) 연필 손글씨를 따로 떼어 낸다
-  return splitHandwriting(result.lines);
+  const plain = result.lines.map((l) => ({ text: l.text, frame: l.frame, ...(typeof l.block === 'number' ? { block: l.block } : {}) }));
+  return { lines: splitHandwriting(result.lines), plain };
 }
 
 /** 앱이 만든 임시 사진만 지운다. 앨범 원본은 건드리지 않는다(앨범 사진도 앱 캐시에 복사본으로 들어옴). */
@@ -85,16 +91,19 @@ export type PageFailure = { page: number; message: string };
 export async function recognizePagesSafe(
   uris: string[],
   onProgress?: (done: number, total: number) => void,
-): Promise<{ pages: OcrLine[][]; failed: PageFailure[] }> {
+): Promise<{ pages: OcrLine[][]; plain: OcrLine[][]; failed: PageFailure[] }> {
   const pages: OcrLine[][] = [];
+  const plain: OcrLine[][] = [];
   const failed: PageFailure[] = [];
   for (let i = 0; i < uris.length; i++) {
     try {
-      pages.push(await recognizePage(uris[i]));
+      const r = await recognizePageBoth(uris[i]);
+      pages.push(r.lines);
+      plain.push(r.plain);
     } catch (e: any) {
       failed.push({ page: i + 1, message: String(e?.message ?? e) });
     }
     onProgress?.(i + 1, uris.length);
   }
-  return { pages, failed };
+  return { pages, plain, failed };
 }

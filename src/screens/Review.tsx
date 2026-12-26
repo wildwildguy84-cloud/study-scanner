@@ -10,13 +10,14 @@ import { quizRoute } from '../core/quiz-start';
 import { useStore } from '../core/store';
 import { MONO } from '../core/theme';
 import type { Q, Word } from '../core/types';
-import { Btn, Card, Header, Input, LinkBtn, Row, Screen, Tag, T, useT } from '../core/ui';
+import { Btn, Card, Header, Input, LinkBtn, Memo, Row, Screen, Tag, T, useT } from '../core/ui';
+import { addMine } from './Listen';
 import { guessEmoji } from '../data/samples';
 import { MK, hasAnswer } from '../logic/grading';
 import { uid } from '../logic/ids';
 import { LOW_CONFIDENCE } from '../parser/parser';
 
-export function Review(p: { title: string; qs: Q[]; ai: boolean; shots: number; confidence?: number; warnings?: string[]; rawText?: string }) {
+export function Review(p: { title: string; qs: Q[]; ai: boolean; shots: number; confidence?: number; warnings?: string[]; rawText?: string; book?: { title: string; s: string[] } }) {
   const t = useT();
   const nav = useNav();
   const { update } = useStore();
@@ -72,6 +73,27 @@ export function Review(p: { title: string; qs: Q[]; ai: boolean; shots: number; 
       <T size={12} c="tx2">
         {qs.length}문항 · {p.ai ? 'AI 정밀 추출' : '기기 인식'} · 사진 {p.shots}장 · 잘못 읽은 글자는 바로 고칠 수 있어요
       </T>
+      {p.book ? (
+        <Memo i={1} tape="left" tilt={-0.5} style={{ marginTop: 10 }}>
+          <T hand size={16}>
+            영어 책 쪽 같아요
+          </T>
+          <T size={12} c="tx2">
+            문제로 만들지 않고, 문장마다 읽어 주고 번역해 주는 듣기로 볼 수 있어요. 순서도 문단대로 다시 맞췄어요.
+          </T>
+          <Btn
+            label="듣기로 읽기"
+            icon="headphone"
+            small
+            style={{ marginTop: 8 }}
+            onPress={() => {
+              let id = '';
+              update((d) => void (id = addMine(d, p.book!)));
+              nav.replace({ name: 'listenPlay', key: `mine:${id}` });
+            }}
+          />
+        </Memo>
+      ) : null}
       {p.confidence != null && p.confidence < LOW_CONFIDENCE ? (
         <Card tone="bd" style={{ marginTop: 8 }}>
           <T size={12} c="bd" w="700">

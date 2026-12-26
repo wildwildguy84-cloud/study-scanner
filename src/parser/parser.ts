@@ -14,6 +14,7 @@ export type Frame = { left: number; top: number; width: number; height: number }
 export type OcrLine = {
   text: string;
   frame?: Frame; // 위치 정보가 없으면 받은 순서 그대로 사용
+  block?: number; // ML Kit 문단 번호 (테스트 앱 9부터)
   hand?: boolean; // 연필·펜으로 쓴 손글씨 (src/ocr/hand.ts) → 문제가 아니라 학생이 쓴 답
 };
 

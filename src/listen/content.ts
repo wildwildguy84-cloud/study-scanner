@@ -12,7 +12,7 @@ export type Episode = {
   scene: string;
   s: string[]; // 영어 문장
   ko: string[]; // 문장마다 한국어 번역 (같은 개수)
-  quiz: { q: string; o: string[]; a: number };
+  quiz?: { q: string; o: string[]; a: number }; // 내가 찍은 책에는 없다
   hook?: string; // 다음 화 예고
 };
 export type Book = { id: string; title: string; ko: string; by: string; level: string; color: string; eps: Episode[] };
@@ -140,3 +140,14 @@ export const findEpisode = (key: string) => {
   const b = BOOKS.find((x) => x.id === id);
   return b ? { book: b, ep: b.eps[Number(n)], index: Number(n) } : null;
 };
+
+/** 서가 작품 또는 내가 찍은 책('mine:<id>') */
+export function findAny(key: string, mine?: Record<string, import('../core/types').MyText>): { book: Book; ep: Episode; index: number; mine?: import('../core/types').MyText } | null {
+  if (key.startsWith('mine:')) {
+    const m = mine?.[key.slice(5)];
+    if (!m) return null;
+    const ep: Episode = { key, title: m.title, scene: '', s: m.s, ko: m.ko.map((x) => x ?? '') };
+    return { book: { id: key, title: '내가 찍은 책', ko: '내가 찍은 책', by: '', level: '-', color: '#F3E7D3', eps: [ep] }, ep, index: 0, mine: m };
+  }
+  return findEpisode(key);
+}

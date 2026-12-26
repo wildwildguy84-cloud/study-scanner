@@ -17,11 +17,13 @@ import { credit } from '../logic/rewards';
 import { parseWordLines } from '../logic/words';
 import { deletePhoto, keepPhoto, photoExists, recognizePagesSafe } from '../ocr/recognize';
 import { MAX_PAGES, pickFromAlbum, scanWithCamera } from '../ocr/scan';
-import { parseExamPages } from '../parser/parser';
+import { orderLines, parseExamPages } from '../parser/parser';
+import { bookFromPages, looksLikeProse } from '../listen/book';
+import { addMine } from './Listen';
 
 type Busy = { pct: number; step: number; label: string };
 
-export default function Scan({ mode }: { mode: 'quiz' | 'word' }) {
+export default function Scan({ mode }: { mode: 'quiz' | 'word' | 'book' }) {
   const t = useT();
   const nav = useNav();
   const toast = useToast();
@@ -31,6 +33,7 @@ export default function Scan({ mode }: { mode: 'quiz' | 'word' }) {
   const [busy, setBusy] = useState<Busy | null>(null);
   const [error, setError] = useState<string | null>(null);
   const word = mode === 'word';
+  const book = mode === 'book';
   const n = photos.length;
   const cost = Math.ceil(n / 5);
 
@@ -65,7 +68,7 @@ export default function Scan({ mode }: { mode: 'quiz' | 'word' }) {
     const dateLabel = `${new Date().getMonth() + 1}/${new Date().getDate()}`;
     let stage = ai ? 'AI 정밀 추출' : '글자 인식';
     try {
-      if (ai) {
+      if (ai && !book) {
         if (!aiReady) throw new Error('AI 서버가 아직 연결되지 않았어요. 기본 추출을 써 주세요');
         if (S.credits < cost) {
           toast('크레딧이 부족해요');
@@ -97,13 +100,23 @@ export default function Scan({ mode }: { mode: 'quiz' | 'word' }) {
         throw new Error(`${missing.join(', ')}번째 사진 파일이 없어요. 그 사진을 지우고 다시 찍어 주세요`);
       }
       setBusy({ pct: 5, step: 0, label: `글자 읽는 중 0/${n}` });
-      const { pages, failed } = await recognizePagesSafe(photos, (d, total) =>
+      const { pages, plain, failed } = await recognizePagesSafe(photos, (d, total) =>
         setBusy({ pct: Math.round((d / total) * 80), step: 0, label: `글자 읽는 중 ${d}/${total}` }),
       );
       if (!pages.length) throw new Error(failed[0]?.message ?? '글자를 읽지 못했어요');
       const pageWarnings = failed.map((f) => `${f.page}번째 사진은 읽지 못했어요 (${f.message})`);
       photos.forEach(deletePhoto); // 다 읽은 뒤에만 지운다
       setPhotos([]);
+      const order = (ls: typeof plain[number]) => orderLines(ls).ordered;
+      if (book) {
+        // 영어 책 쪽: 문제로 만들지 않고 듣기 학습에서 읽어 주고 번역
+        const b = bookFromPages(plain, order);
+        if (!b.s.length) throw new Error('영어 문장을 찾지 못했어요. 글자가 잘 보이게 다시 찍어 주세요');
+        let id = '';
+        update((d) => void (id = addMine(d, b)));
+        nav.replace({ name: 'listenPlay', key: `mine:${id}` });
+        return;
+      }
       stage = word ? '단어 나누기' : '문항 나누기';
       setBusy({ pct: 90, step: 1, label: word ? '단어를 나누는 중' : '필기·채점 표시 걸러내는 중' });
       if (word) {
@@ -128,6 +141,8 @@ export default function Scan({ mode }: { mode: 'quiz' | 'word' }) {
           confidence: parsed.confidence,
           warnings: [...pageWarnings, ...parsed.warnings],
           rawText: parsed.orderedText,
+          // 영어 책 본문 같으면 검토 화면 위에 '듣기로 읽기'를 띄운다
+          ...(looksLikeProse(plain) ? { book: bookFromPages(plain, order) } : {}),
         });
       }
     } catch (e: any) {
@@ -142,14 +157,14 @@ export default function Scan({ mode }: { mode: 'quiz' | 'word' }) {
     <Screen
       dock={
         <Btn
-          label={n ? `${word ? '단어' : '문제'} 추출 (${n}장 · ${ai ? `-${cost}크레딧` : '무료'})` : '먼저 사진을 찍어 주세요'}
+          label={n ? (book ? `읽어 주기 (${n}장 · 무료)` : `${word ? '단어' : '문제'} 추출 (${n}장 · ${ai ? `-${cost}크레딧` : '무료'})`) : '먼저 사진을 찍어 주세요'}
           onPress={extract}
           disabled={!n}
         />
       }
     >
       <Header
-        title={word ? '단어장 촬영' : '시험지 촬영'}
+        title={book ? '영어 책 찍기' : word ? '단어장 촬영' : '시험지 촬영'}
         onBack={() => {
           photos.forEach(deletePhoto);
           nav.back();
@@ -212,6 +227,11 @@ export default function Scan({ mode }: { mode: 'quiz' | 'word' }) {
         <Btn label="앨범에서" icon="image" kind="secondary" style={{ flex: 1 }} onPress={() => add('album')} disabled={n >= MAX_PAGES} />
       </Row>
 
+      {book ? (
+        <T size={11.5} c="tx2" style={{ marginTop: 14 }}>
+          찍은 쪽은 문제로 만들지 않고 듣기 학습에서 문장마다 읽어 줘요. 글자는 이 휴대폰 안에서 읽고, 사진은 바로 지워요. 찍은 글은 이 휴대폰에만 저장돼요.
+        </T>
+      ) : (
       <Card style={{ marginTop: 14 }}>
         <Row>
           <View style={{ flex: 1 }}>
@@ -225,6 +245,7 @@ export default function Scan({ mode }: { mode: 'quiz' | 'word' }) {
           <Switch on={ai} onToggle={() => (aiReady ? setAi(!ai) : toast('AI 정밀 추출은 준비 중이에요'))} a11y="AI 정밀 추출" />
         </Row>
       </Card>
+      )}
       <T size={11} c="tx3" style={{ marginTop: 8 }}>
         기본 추출은 기기 안에서 무료로 처리돼요. 원본 사진은 추출 후 바로 지워요.
         {ai ? ' AI 정밀 추출은 사진을 Google Gemini로 잠깐 보내고 저장하지 않아요.' : ''}

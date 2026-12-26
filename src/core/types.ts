@@ -53,7 +53,11 @@ export type ListenState = {
   rate: number; // 재생 속도
   auto: boolean; // 화가 끝나면 다음 화 이어서
   showKo: boolean; // 번역 같이 보기
+  mine?: Record<string, MyText>; // 내가 찍은 영어 책 (휴대폰에만 저장, 밖으로 보내지 않음)
 };
+
+/** 찍은 책 한 쪽. ko 는 기기 번역을 받은 문장만 채워진다 */
+export type MyText = { id: string; title: string; s: string[]; ko: (string | null)[]; at: number };
 
 export type CreditLog = { a: number; r: string; at: number };
 

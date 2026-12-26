@@ -19,4 +19,5 @@ android {
 dependencies {
   // 한국어 글자 인식 모델 (앱에 포함, 인터넷 없이 동작)
   implementation 'com.google.mlkit:text-recognition-korean:16.0.1'
+  implementation 'com.google.mlkit:translate:17.0.3'
 }

@@ -18,8 +18,8 @@ export type QuizResult = {
 
 export type Route =
   | { name: 'home' }
-  | { name: 'scan'; mode: 'quiz' | 'word' }
-  | { name: 'review'; title: string; qs: Q[]; ai: boolean; shots: number; confidence?: number; warnings?: string[]; rawText?: string }
+  | { name: 'scan'; mode: 'quiz' | 'word' | 'book' }
+  | { name: 'review'; title: string; qs: Q[]; ai: boolean; shots: number; confidence?: number; warnings?: string[]; rawText?: string; book?: { title: string; s: string[] } }
   | { name: 'wreview'; title: string; words: Word[]; ai: boolean; shots: number; rawText?: string }
   | { name: 'wsetup'; wsId: string }
   | { name: 'quiz'; qs: Q[]; title: string; setId: string; retry?: boolean; back: Route['name']; img?: boolean }

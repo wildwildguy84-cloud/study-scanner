@@ -4,13 +4,14 @@
  * 화 끝 확인 문제는 보상일 뿐이라, 안 풀어도 다음 화로 넘어간다.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useNav } from '../core/nav';
 import { todayKey, useStore } from '../core/store';
 import { HAND, PEN } from '../core/theme';
 import type { AppState, ListenState } from '../core/types';
 import { Btn, Card, Header, Highlight, Icon, LabelTape, Memo, Row, Screen, SectionTitle, Seg, Switch, T, Tag, useT, useToast } from '../core/ui';
-import { BOOKS, findEpisode } from '../listen/content';
+import { canTranslate, translateEnKo } from '../../modules/mlkit-ocr';
+import { BOOKS, findAny, findEpisode } from '../listen/content';
 import { gloss, tokenize } from '../listen/gloss';
 import { canSpeak, speak, stopSpeaking, wait } from '../listen/speech';
 import { collect, dueItems, grade, stage, type WeakItem } from '../listen/weak';
@@ -20,13 +21,23 @@ export function listenOf(d: AppState): ListenState {
   if (!d.listen) d.listen = { weak: {}, done: {}, ans: {}, vans: {}, pos: {}, rate: 0.9, auto: true, showKo: false };
   return d.listen;
 }
+/** 찍은 책 쪽을 저장하고 id 를 돌려준다 */
+export function addMine(d: AppState, b: { title: string; s: string[] }): string {
+  const l = listenOf(d);
+  if (!l.mine) l.mine = {};
+  const id = uid('b');
+  l.mine[id] = { id, title: b.title, s: b.s, ko: b.s.map(() => null), at: Date.now() };
+  return id;
+}
 const EMPTY: ListenState = { weak: {}, done: {}, ans: {}, vans: {}, pos: {}, rate: 0.9, auto: true, showKo: false };
 
 // ───────── 서가 ─────────
 export function Listen() {
+  const t = useT();
   const nav = useNav();
-  const { S } = useStore();
+  const { S, update } = useStore();
   const L = S.listen ?? EMPTY;
+  const mine = Object.values(L.mine ?? {}).sort((a, b) => b.at - a.at);
   const due = dueItems(L.weak, todayKey()).length;
   const total = Object.keys(L.weak).length;
   return (
@@ -56,6 +67,39 @@ export function Listen() {
           <Icon name="bulb" size={26} color={t_gold} />
         </Row>
       </Memo>
+      <SectionTitle title="내가 찍은 영어 책" right={mine.length ? `${mine.length}쪽` : undefined} />
+      {mine.map((m) => (
+        <Row key={m.id} style={{ paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: t.ln }} gap={8}>
+          <Pressable onPress={() => nav.go({ name: 'listenPlay', key: `mine:${m.id}` })} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 }} accessibilityRole="button">
+            <Icon name="book" size={20} />
+            <View style={{ flex: 1 }}>
+              <T hand size={15} lines={1}>
+                {m.title}
+              </T>
+              <T size={11} c="tx3">
+                {m.s.length}문장 · {L.done[`mine:${m.id}`] ? '다 들음' : `${(L.pos[`mine:${m.id}`] ?? 0) + 1}번째 문장부터`}
+              </T>
+            </View>
+          </Pressable>
+          <Pressable
+            hitSlop={8}
+            accessibilityLabel={`${m.title} 지우기`}
+            onPress={() =>
+              Alert.alert('이 책 쪽을 지울까요?', m.title, [
+                { text: '취소', style: 'cancel' },
+                { text: '지우기', style: 'destructive', onPress: () => update((d) => void delete listenOf(d).mine?.[m.id]) },
+              ])
+            }
+          >
+            <Icon name="close" size={16} color={t.tx3} />
+          </Pressable>
+        </Row>
+      ))}
+      <Btn label="영어 책 쪽 찍기" icon="camera" kind="secondary" small style={{ marginTop: 8 }} onPress={() => nav.go({ name: 'scan', mode: 'book' })} />
+      <T size={11} c="tx3" style={{ marginTop: 4 }}>
+        찍은 책은 이 휴대폰에만 저장되고 어디에도 올리지 않아요.
+      </T>
+      <SectionTitle title="고전 서가" />
       {BOOKS.map((b, bi) => (
         <View key={b.id} style={{ marginTop: 12 }}>
           <Memo color={b.color} tape={bi % 2 ? 'right' : undefined} tilt={bi % 2 ? 0.6 : -0.4}>
@@ -107,8 +151,9 @@ export function ListenPlay({ k }: { k: string }) {
   const nav = useNav();
   const toast = useToast();
   const { S, update } = useStore();
-  const found = findEpisode(k);
   const L = S.listen ?? EMPTY;
+  const found = findAny(k, L.mine);
+  const [busyKo, setBusyKo] = useState<number | null>(null);
   const [i, setI] = useState(() => Math.min(L.pos[k] ?? 0, (found?.ep.s.length ?? 1) - 1));
   const [playing, setPlaying] = useState(false);
   const [open, setOpen] = useState<Record<number, boolean>>({});
@@ -116,6 +161,9 @@ export function ListenPlay({ k }: { k: string }) {
   const [ended, setEnded] = useState(!!L.done[k]);
   const run = useRef(0);
   const scroll = useRef<ScrollView>(null);
+  // 듣는 도중에 바꾼 설정(번역 같이 듣기·속도)이 바로 반영되게 최신 값을 따로 둔다 (12-26: 켜도 번역을 안 읽던 문제)
+  const live = useRef(L);
+  live.current = L;
 
   useEffect(() => () => {
     run.current++;
@@ -161,22 +209,26 @@ export function ListenPlay({ k }: { k: string }) {
         if (run.current !== me) return;
         setI(n);
         savePos(n);
-        const r = await speak(ep.s[n], 'en', L.rate);
+        const r = await speak(ep.s[n], 'en', live.current.rate);
         if (r.stopped || run.current !== me) return;
-        if (L.showKo) {
+        const ko = ep.ko[n] || live.current.mine?.[k.slice(5)]?.ko[n];
+        if (live.current.showKo && ko) {
           await wait(400);
           if (run.current !== me) return;
-          const r2 = await speak(ep.ko[n], 'ko', L.rate);
+          const t0 = Date.now();
+          const r2 = await speak(ko, 'ko', live.current.rate);
           if (r2.stopped || run.current !== me) return;
+          // 긴 문장이 순식간에 끝나면 휴대폰에 한국어 음성이 없는 것
+          if (Date.now() - t0 < 300 && ko.length > 8) toast('휴대폰에 한국어 음성이 없어요. 설정 › 텍스트 음성 변환에서 한국어를 받아 주세요');
         }
-        await wait(900 / L.rate); // 문장 사이 쉼
+        await wait(900 / live.current.rate); // 문장 사이 쉼
       }
       if (run.current !== me) return;
       finish();
       // 화 끝 문제·예고는 소리로 읽지 않는다 (사용자 12-26)
-      if (L.auto && next && run.current === me) {
+      if (live.current.auto && next && run.current === me) {
         await wait(1500);
-        if (run.current === me) nav.replace({ name: 'listenPlay', key: next.key });
+        if (run.current === me && live.current.auto) nav.replace({ name: 'listenPlay', key: next.key });
       }
     } catch (e: any) {
       toast(String(e?.message ?? e));
@@ -191,20 +243,49 @@ export function ListenPlay({ k }: { k: string }) {
     setPlaying(false);
   }
 
-  function tapWord(w: string, src: string) {
+  async function tapWord(w: string, src: string) {
     const g = gloss(w);
-    setWord({ w: g?.w ?? w.toLowerCase(), m: g?.m ?? null, src });
+    const key = g?.w ?? w.toLowerCase().replace(/[^a-z'-]/g, '');
+    setWord({ w: key, m: g?.m ?? null, src });
+    if (!g && canTranslate) {
+      try {
+        const m = await translateEnKo(key);
+        setWord((cur) => (cur && cur.w === key ? { ...cur, m } : cur));
+      } catch {
+        // 뜻을 못 찾으면 그대로 둔다
+      }
+    }
   }
 
-  function toggleKo(n: number) {
+  async function toggleKo(n: number) {
     const on = !open[n];
-    setOpen({ ...open, [n]: on });
-    if (on) addWeak({ k: `s:${ep.s[n]}`, en: ep.s[n], ko: ep.ko[n], why: '번역해 본 문장' });
+    setOpen((o) => ({ ...o, [n]: on }));
+    if (!on) return;
+    let ko = ep.ko[n];
+    if (!ko && found?.mine) {
+      // 내가 찍은 책: 기기 안에서 번역해 저장 (테스트 앱 9부터)
+      if (!canTranslate) return;
+      setBusyKo(n);
+      try {
+        ko = await translateEnKo(ep.s[n]);
+        const id = found.mine.id;
+        update((d) => {
+          const m = listenOf(d).mine?.[id];
+          if (m) m.ko[n] = ko;
+        });
+      } catch (e: any) {
+        toast(String(e?.message ?? e));
+        return;
+      } finally {
+        setBusyKo(null);
+      }
+    }
+    if (ko) addWeak({ k: `s:${ep.s[n]}`, en: ep.s[n], ko, why: '번역해 본 문장' });
   }
 
   function replay(n: number) {
     // 이미 지나간 문장을 다시 들으면 어려웠던 문장으로 모은다
-    if (n < i) addWeak({ k: `s:${ep.s[n]}`, en: ep.s[n], ko: ep.ko[n], why: '다시 들은 문장' });
+    if (n < i && ep.ko[n]) addWeak({ k: `s:${ep.s[n]}`, en: ep.s[n], ko: ep.ko[n], why: '다시 들은 문장' });
     void playFrom(n);
   }
 
@@ -268,8 +349,10 @@ export function ListenPlay({ k }: { k: string }) {
                       ),
                     )}
                   </Text>
-                  {open[n] ? (
-                    <Text style={{ marginTop: 4, fontSize: 14, lineHeight: 22, color: t.ac }}>{ep.ko[n]}</Text>
+                  {open[n] || (L.showKo && n === i && ep.ko[n]) ? (
+                    <Text style={{ marginTop: 4, fontSize: 14, lineHeight: 22, color: t.ac }}>
+                      {ep.ko[n] || (busyKo === n ? '번역하는 중…' : canTranslate ? '' : '이 쪽 번역은 테스트 앱 9부터 돼요. 처음 한 번 번역 자료(약 30MB)를 받고, 그 뒤로는 인터넷 없이 돼요.')}
+                    </Text>
                   ) : null}
                 </Pressable>
               </Row>
@@ -281,7 +364,7 @@ export function ListenPlay({ k }: { k: string }) {
         단어를 누르면 뜻이, 문장을 길게 누르면 번역이 나와요. ▶를 누르면 그 문장부터 들어요.
       </T>
 
-      {ended ? <EpisodeEnd k={k} /> : null}
+      {ended && !found.mine ? <EpisodeEnd k={k} /> : null}
       {ended && next ? <Btn label={`${next.title} 듣기`} kind="secondary" style={{ marginTop: 10 }} onPress={() => nav.replace({ name: 'listenPlay', key: next.key })} /> : null}
       {ended ? null : (
         <Pressable onPress={finish} hitSlop={6} style={{ marginTop: 14 }}>
@@ -297,11 +380,11 @@ export function ListenPlay({ k }: { k: string }) {
             <Memo i={1} tape="left">
               <Text style={{ fontFamily: PEN, fontSize: 32, color: t.tx }}>{word?.w}</Text>
               <T hand size={17}>
-                {word?.m ?? '이 단어는 아직 외울래 단어 뜻에 없어요.'}
+                {word?.m ?? (canTranslate ? '뜻 찾는 중…' : '이 단어는 아직 외울래 단어 뜻에 없어요.')}
               </T>
               {!word?.m ? (
                 <T size={11.5} c="tx2">
-                  테스트 앱 8부터는 기기 번역으로 바로 찾아 줘요.
+                  테스트 앱 9부터는 기기 번역으로 바로 찾아 줘요.
                 </T>
               ) : null}
               <Row style={{ marginTop: 10 }} gap={8}>
@@ -331,7 +414,7 @@ export function ListenPlay({ k }: { k: string }) {
 function EpisodeEnd({ k }: { k: string }) {
   const { S, update } = useStore();
   const L = S.listen ?? EMPTY;
-  const f = findEpisode(k)!;
+  const f = findAny(k, L.mine)!;
   const q = f.ep.quiz;
   const a = L.ans[k];
   const vq = vocabQuestion(k);
@@ -344,14 +427,18 @@ function EpisodeEnd({ k }: { k: string }) {
       <T size={12} c="tx2">
         안 풀어도 다음 화는 그대로 이어져요.
       </T>
-      <T hand size={15} style={{ marginTop: 8 }}>
-        내용 확인 · {q.q}
-      </T>
-      <View style={{ gap: 6, marginTop: 6 }}>
-        {q.o.map((o, n) => (
-          <Choice key={n} label={o} state={a == null ? 'idle' : n === q.a ? 'right' : n === a ? 'wrong' : 'dim'} onPress={() => a == null && update((d) => void (listenOf(d).ans[k] = n))} />
-        ))}
-      </View>
+      {q ? (
+        <>
+          <T hand size={15} style={{ marginTop: 8 }}>
+            내용 확인 · {q.q}
+          </T>
+          <View style={{ gap: 6, marginTop: 6 }}>
+            {q.o.map((o, n) => (
+              <Choice key={n} label={o} state={a == null ? 'idle' : n === q.a ? 'right' : n === a ? 'wrong' : 'dim'} onPress={() => a == null && update((d) => void (listenOf(d).ans[k] = n))} />
+            ))}
+          </View>
+        </>
+      ) : null}
       {vq ? (
         <>
           <T hand size={15} style={{ marginTop: 12 }}>
