@@ -173,7 +173,7 @@ export function ListenPlay({ k }: { k: string }) {
       }
       if (run.current !== me) return;
       finish();
-      if (ep.hook) await speak(ep.hook, 'ko', L.rate);
+      // 화 끝 문제·예고는 소리로 읽지 않는다 (사용자 12-26)
       if (L.auto && next && run.current === me) {
         await wait(1500);
         if (run.current === me) nav.replace({ name: 'listenPlay', key: next.key });
@@ -254,14 +254,17 @@ export function ListenPlay({ k }: { k: string }) {
                   <Text style={{ color: n === i ? t.ac : t.tx3, fontSize: 13 }}>▶</Text>
                 </Pressable>
                 <Pressable onLongPress={() => toggleKo(n)} delayLongPress={350} style={{ flex: 1 }} accessibilityHint="길게 누르면 번역이 나와요">
-                  <Text style={{ fontSize: 16.5, lineHeight: 26, color: n === i ? t.tx : t.tx2 }}>
+                  {/* 안드로이드에서는 단어 Text가 손가락을 먼저 잡아서 바깥 Pressable의 길게 누르기가 안 왔다 → 단어·글자에도 onLongPress */}
+                  <Text onLongPress={() => toggleKo(n)} style={{ fontSize: 16.5, lineHeight: 26, color: n === i ? t.tx : t.tx2 }}>
                     {tokenize(s).map((tk, j) =>
                       tk.word ? (
-                        <Text key={j} onPress={() => tapWord(tk.t, s)} suppressHighlighting={false} style={word && word.src === s && gloss(tk.t)?.w === word.w ? { backgroundColor: t.acS } : undefined}>
+                        <Text key={j} onPress={() => tapWord(tk.t, s)} onLongPress={() => toggleKo(n)} suppressHighlighting={false} style={word && word.src === s && gloss(tk.t)?.w === word.w ? { backgroundColor: t.acS } : undefined}>
                           {tk.t}
                         </Text>
                       ) : (
-                        <Text key={j}>{tk.t}</Text>
+                        <Text key={j} onLongPress={() => toggleKo(n)}>
+                          {tk.t}
+                        </Text>
                       ),
                     )}
                   </Text>
