@@ -13,6 +13,7 @@ import { StoreProvider, useStore } from './src/core/store';
 import { ToastHost } from './src/core/ui';
 import { Day, Diary } from './src/screens/Diary';
 import Gen from './src/screens/Gen';
+import { Listen, ListenPlay, Weak } from './src/screens/Listen';
 import Home from './src/screens/Home';
 import OcrTest from './src/screens/OcrTest';
 import { Quiz, Result } from './src/screens/Quiz';
@@ -95,6 +96,15 @@ export function Router() {
       break;
     case 'settings':
       screen = <Settings />;
+      break;
+    case 'listen':
+      screen = <Listen />;
+      break;
+    case 'listenPlay':
+      screen = <ListenPlay key={r.key} k={r.key} />;
+      break;
+    case 'weak':
+      screen = <Weak />;
       break;
     case 'ocrtest':
       screen = <OcrTest onBack={nav.back} />;

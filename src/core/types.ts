@@ -43,6 +43,18 @@ export type PlacedSticker = { s: string; x: number; y: number }; // s: 스티커
 
 export type DiaryEntry = { date: string; text: string; exams: string[]; st: PlacedSticker[] };
 
+/** 듣기 학습 (src/listen) */
+export type ListenState = {
+  weak: Record<string, import('../listen/weak').WeakItem>; // 내 약점
+  done: Record<string, string>; // 다 들은 화 → 날짜
+  ans: Record<string, number>; // 화 끝 내용 확인에서 고른 답
+  vans: Record<string, number>; // 화 끝 단어 확인에서 고른 답
+  pos: Record<string, number>; // 화마다 이어 들을 문장
+  rate: number; // 재생 속도
+  auto: boolean; // 화가 끝나면 다음 화 이어서
+  showKo: boolean; // 번역 같이 보기
+};
+
 export type CreditLog = { a: number; r: string; at: number };
 
 export type AppState = {
@@ -61,4 +73,5 @@ export type AppState = {
   diary: Record<string, DiaryEntry>;
   own: string[]; // 가진 스티커 id
   log: CreditLog[];
+  listen?: ListenState;
 };

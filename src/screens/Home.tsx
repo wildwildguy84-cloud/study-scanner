@@ -127,7 +127,8 @@ export default function Home() {
             ['book', '단어장', 'words', -6, t.memo[3]],
             ['wrong', '오답노트', 'wrong', 5, t.memo[0]],
             ['calendar', '다이어리', 'diary', -3, t.memo[2]],
-            ['star', '스티커', 'shop', 7, t.memo[1]],
+            ['headphone', '듣기', 'listen', 4, t.memo[1]],
+            ['star', '스티커', 'shop', 7, t.memo[0]],
           ] as const
         ).map(([ic, l, r, rot, bg]) => (
           <Pressable
@@ -138,7 +139,7 @@ export default function Home() {
             style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 4, opacity: pressed ? 0.7 : 1 })}
           >
             <View style={[st.sticker, { backgroundColor: bg, borderColor: t.dark ? t.ln2 : '#FFFFFF', transform: [{ rotate: `${rot}deg` }] }]}>
-              <Icon name={ic} size={30} />
+              <Icon name={ic} size={28} />
               {r === 'wrong' && w ? (
                 <View style={[st.badge, { backgroundColor: t.ac }]}>
                   <Text style={{ color: t.acI, fontFamily: HAND, fontSize: 14 }}>{w}</Text>
@@ -211,9 +212,9 @@ export default function Home() {
 
 const st = StyleSheet.create({
   sticker: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     borderWidth: 4,
     alignItems: 'center',
     justifyContent: 'center',

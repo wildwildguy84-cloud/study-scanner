@@ -47,6 +47,7 @@ export const ICONS = {
   mic: require('../../assets/diary/ic_mic.png'),
   image: require('../../assets/diary/ic_image.png'),
   bulb: require('../../assets/diary/ic_bulb.png'),
+  headphone: require('../../assets/diary/ic_headphone.png'),
 } as const;
 export type IconName = keyof typeof ICONS;
 

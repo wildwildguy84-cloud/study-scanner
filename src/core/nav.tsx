@@ -31,7 +31,10 @@ export type Route =
   | { name: 'diary' }
   | { name: 'day'; d: string }
   | { name: 'settings' }
-  | { name: 'ocrtest' };
+  | { name: 'ocrtest' }
+  | { name: 'listen' }
+  | { name: 'listenPlay'; key: string }
+  | { name: 'weak' };
 
 type Nav = {
   route: Route;
