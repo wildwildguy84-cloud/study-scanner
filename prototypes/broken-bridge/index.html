@@ -4,12 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>외울래 시안: 무너진 다리</title>
+<meta name="claude:search" content="삼각비를 써야 강을 건널 수 있는 학습 게임 시안이에요. 강가를 따라 걸으며 거리와 탑을 바라본 각도를 재고, 강폭을 계산해 밧줄 길이를 넣으면 다리가 놓이거나 강에 빠져요. 수학 교육용 퍼즐 게임, 삼각비 연습.">
 <style>
   :root { --bg:#f6f1e7; --ink:#2b2a28; --muted:#6d685f; --water:#7fb7d9; --land:#b9d48b; --accent:#d9653b; --ok:#3d8b4f; --card:#fffdf8; --line:#d8d0c2; }
+  :root[data-theme=dark] { --bg:#1d1c1a; --ink:#ece8e0; --muted:#a9a399; --water:#2f5f80; --land:#4f6b35; --accent:#f08a5d; --ok:#6cc27f; --card:#2a2826; --line:#47433d; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#1d1c1a; --ink:#ece8e0; --muted:#a9a399; --water:#2f5f80; --land:#4f6b35; --accent:#f08a5d; --ok:#6cc27f; --card:#2a2826; --line:#47433d; }
+    :root:not([data-theme=light]) { --bg:#1d1c1a; --ink:#ece8e0; --muted:#a9a399; --water:#2f5f80; --land:#4f6b35; --accent:#f08a5d; --ok:#6cc27f; --card:#2a2826; --line:#47433d; }
   }
-  * { box-sizing:border-box; }
+  * { box-sizing:border-box; min-width:0; }
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important; } }
   body { margin:0; font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; background:var(--bg); color:var(--ink); }
   main { max-width:480px; margin:0 auto; padding:14px 14px 40px; }
   h1 { font-size:19px; margin:4px 0 2px; }
